@@ -1,0 +1,25 @@
+import { Router } from "express";
+import { AuthRoutes } from "../module/auth/auth.route";
+import { UserRoutes } from "../module/user/user.route";
+// import { ExampleRoutes } from "../module/_example/example.route";
+
+const router = Router();
+
+const moduleRoutes = [
+	{
+		path: "/auth",
+		route: AuthRoutes,
+	},
+	{
+		path: "/users",
+		route: UserRoutes,
+	},
+	// Register new modules here:
+	// { path: "/examples", route: ExampleRoutes },
+];
+
+for (const route of moduleRoutes) {
+	router.use(route.path, route.route);
+}
+
+export const AppRoutes = router;
