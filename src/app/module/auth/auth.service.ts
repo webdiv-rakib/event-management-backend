@@ -162,11 +162,11 @@ const verifyEmail = async (payload: IVerifyEmailPayload) => {
 
 	const existing = await prisma.user.findUnique({ where: { email } });
 	if (existing) {
-		if (existing.status === UserStatus.BLOCKED) {
-			throw new AppError(httpStatus.FORBIDDEN, "This user is blocked");
-		}
-		if (existing.isDeleted || existing.status === UserStatus.DELETED) {
+		if (existing.deletedAt || existing.status === UserStatus.DELETED) {
 			throw new AppError(httpStatus.FORBIDDEN, "User is deleted");
+		}
+		if (existing.status !== UserStatus.ACTIVE) {
+			throw new AppError(httpStatus.FORBIDDEN, "This user is not active");
 		}
 		if (existing.emailVerified) {
 			throw new AppError(httpStatus.CONFLICT, "Email is already verified");
@@ -206,7 +206,7 @@ const verifyEmail = async (payload: IVerifyEmailPayload) => {
 			email: regData.email,
 			password: regData.password,
 			phone: regData.phone,
-			role: Role.USER,
+			role: Role.ATTENDEE,
 			status: UserStatus.ACTIVE,
 			emailVerified: true,
 		},
@@ -239,11 +239,11 @@ const loginUser = async (payload: ILoginUserPayload) => {
 	if (!user) {
 		throw new AppError(httpStatus.UNAUTHORIZED, "Invalid email or password");
 	}
-	if (user.status === UserStatus.BLOCKED) {
-		throw new AppError(httpStatus.FORBIDDEN, "User account is blocked");
-	}
-	if (user.isDeleted || user.status === UserStatus.DELETED) {
+	if (user.deletedAt || user.status === UserStatus.DELETED) {
 		throw new AppError(httpStatus.FORBIDDEN, "User account is deleted");
+	}
+	if (user.status !== UserStatus.ACTIVE) {
+		throw new AppError(httpStatus.FORBIDDEN, "User account is not active");
 	}
 	if (!user.password && user.authProvider === AuthProvider.GOOGLE) {
 		throw new AppError(
@@ -270,6 +270,7 @@ const loginUser = async (payload: ILoginUserPayload) => {
 			name: user.name,
 			email: user.email,
 			role: user.role,
+			status: user.status,
 			imageUrl: user.imageUrl,
 		},
 	};
@@ -281,7 +282,7 @@ const getMe = async (authUser: IAuthUser) => {
 		omit: { password: true },
 	});
 
-	if (!user || user.isDeleted) {
+	if (!user || user.deletedAt) {
 		throw new AppError(httpStatus.NOT_FOUND, "User not found");
 	}
 
@@ -302,14 +303,24 @@ const refreshToken = async (token: string) => {
 	const data = verified.data as JwtPayload;
 	const user = await prisma.user.findUnique({ where: { id: data.userId } });
 
-	if (!user || user.isDeleted || user.status !== UserStatus.ACTIVE) {
+	if (!user || user.deletedAt || user.status !== UserStatus.ACTIVE) {
 		throw new AppError(
 			httpStatus.UNAUTHORIZED,
 			"User is inactive or not found",
 		);
 	}
 
-	return issueAuthTokens(user);
+	const tokens = issueAuthTokens(user);
+	return {
+		...tokens,
+		user: {
+			id: user.id,
+			name: user.name,
+			email: user.email,
+			role: user.role,
+			status: user.status,
+		},
+	};
 };
 
 const googleLogin = async (payload: IGoogleLoginPayload) => {
@@ -344,37 +355,81 @@ const googleLogin = async (payload: IGoogleLoginPayload) => {
 	const email = googlePayload.email.trim().toLowerCase();
 	const name = googlePayload.name.trim();
 
-	let user = await prisma.user.findUnique({ where: { email } });
+	if (!googlePayload.email_verified) {
+		throw new AppError(
+			httpStatus.FORBIDDEN,
+			"Google account email must be verified",
+		);
+	}
 
-	if (user) {
-		if (user.status === UserStatus.BLOCKED) {
-			throw new AppError(httpStatus.FORBIDDEN, "User account is blocked");
-		}
-		if (user.isDeleted || user.status === UserStatus.DELETED) {
-			throw new AppError(httpStatus.FORBIDDEN, "User account is deleted");
-		}
-		if (!user.googleId || !user.emailVerified) {
-			user = await prisma.user.update({
-				where: { id: user.id },
+	const account = await prisma.authAccount.findUnique({
+		where: {
+			provider_providerUserId: {
+				provider: AuthProvider.GOOGLE,
+				providerUserId: googlePayload.sub,
+			},
+		},
+		include: { user: true },
+	});
+
+	let user = account?.user;
+	let isNewUser = false;
+
+	if (!user) {
+		const existingUser = await prisma.user.findUnique({ where: { email } });
+		if (existingUser) {
+			if (
+				existingUser.deletedAt ||
+				existingUser.status === UserStatus.DELETED
+			) {
+				throw new AppError(httpStatus.FORBIDDEN, "User account is deleted");
+			}
+			if (existingUser.status !== UserStatus.ACTIVE) {
+				throw new AppError(httpStatus.FORBIDDEN, "User account is not active");
+			}
+
+			user = await prisma.$transaction(async (transaction) => {
+				const updatedUser = await transaction.user.update({
+					where: { id: existingUser.id },
+					data: { emailVerified: true },
+				});
+				await transaction.authAccount.create({
+					data: {
+						userId: updatedUser.id,
+						provider: AuthProvider.GOOGLE,
+						providerUserId: googlePayload.sub,
+						providerEmail: email,
+					},
+				});
+				return updatedUser;
+			});
+		} else {
+			user = await prisma.user.create({
 				data: {
-					googleId: googlePayload.sub,
+					name,
+					email,
+					role: Role.ATTENDEE,
+					authProvider: AuthProvider.GOOGLE,
 					emailVerified: true,
+					imageUrl: googlePayload.picture || null,
+					authAccounts: {
+						create: {
+							provider: AuthProvider.GOOGLE,
+							providerUserId: googlePayload.sub,
+							providerEmail: email,
+						},
+					},
 				},
 			});
+			isNewUser = true;
 		}
-	} else {
-		user = await prisma.user.create({
-			data: {
-				name,
-				email,
-				role: Role.USER,
-				googleId: googlePayload.sub,
-				authProvider: AuthProvider.GOOGLE,
-				emailVerified: true,
-				imageUrl: googlePayload.picture || "",
-			},
-		});
+	}
 
+	if (user.status !== UserStatus.ACTIVE || user.deletedAt) {
+		throw new AppError(httpStatus.FORBIDDEN, "User account is not active");
+	}
+
+	if (isNewUser) {
 		await sendEmail({
 			to: user.email,
 			subject: `Welcome to ${config.app_name}`,
@@ -393,6 +448,7 @@ const googleLogin = async (payload: IGoogleLoginPayload) => {
 			name: user.name,
 			email: user.email,
 			role: user.role,
+			status: user.status,
 			imageUrl: user.imageUrl,
 		},
 	};
@@ -405,17 +461,13 @@ const forgotPassword = async (payload: IForgotPasswordPayload) => {
 	if (!user) {
 		throw new AppError(httpStatus.NOT_FOUND, "No user found with this email");
 	}
-	if (user.status === UserStatus.BLOCKED) {
-		throw new AppError(httpStatus.FORBIDDEN, "This user is blocked");
-	}
-	if (user.isDeleted || user.status === UserStatus.DELETED) {
+	if (user.deletedAt || user.status === UserStatus.DELETED) {
 		throw new AppError(httpStatus.FORBIDDEN, "User is deleted");
 	}
-	if (
-		user.googleId &&
-		user.authProvider === AuthProvider.GOOGLE &&
-		!user.password
-	) {
+	if (user.status !== UserStatus.ACTIVE) {
+		throw new AppError(httpStatus.FORBIDDEN, "This user is not active");
+	}
+	if (user.authProvider === AuthProvider.GOOGLE && !user.password) {
 		throw new AppError(
 			httpStatus.BAD_REQUEST,
 			"This account signs in via Google and has no password",
@@ -453,11 +505,11 @@ const resetPassword = async (payload: IResetPasswordPayload) => {
 	if (!user) {
 		throw new AppError(httpStatus.NOT_FOUND, "No user found with this email");
 	}
-	if (user.status === UserStatus.BLOCKED) {
-		throw new AppError(httpStatus.FORBIDDEN, "This user is blocked");
-	}
-	if (user.isDeleted || user.status === UserStatus.DELETED) {
+	if (user.deletedAt || user.status === UserStatus.DELETED) {
 		throw new AppError(httpStatus.FORBIDDEN, "User is deleted");
+	}
+	if (user.status !== UserStatus.ACTIVE) {
+		throw new AppError(httpStatus.FORBIDDEN, "This user is not active");
 	}
 
 	await ensureRedisConnected();
@@ -499,7 +551,7 @@ const changePassword = async (
 	payload: IChangePasswordPayload,
 ) => {
 	const user = await prisma.user.findUnique({ where: { id: userId } });
-	if (!user || user.isDeleted) {
+	if (!user || user.deletedAt) {
 		throw new AppError(httpStatus.NOT_FOUND, "User not found");
 	}
 	if (!user.password) {

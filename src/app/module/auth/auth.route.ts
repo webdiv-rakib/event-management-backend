@@ -1,13 +1,19 @@
 import { Router } from "express";
 import { Role } from "../../../generated/prisma/enums";
 import { upload } from "../../lib/multer";
-import { auth } from "../../middleware/checkAuth";
+import { verifyRole, verifyToken } from "../../middleware/checkAuth";
 import { validateRequest } from "../../middleware/validateRequest";
 import { AuthController } from "./auth.controller";
 import { AuthValidation } from "./auth.validation";
 
 const router = Router();
-const ALL_ROLES = [Role.SUPER_ADMIN, Role.ADMIN, Role.USER];
+const ALL_ROLES = [
+	Role.SUPER_ADMIN,
+	Role.ADMIN,
+	Role.ORGANIZER,
+	Role.ATTENDEE,
+	Role.EVENT_STAFF,
+];
 
 router.post(
 	"/register",
@@ -35,12 +41,23 @@ router.post(
 
 router.post("/logout", AuthController.logoutUser);
 
-router.get("/profile", auth(...ALL_ROLES), AuthController.getMe);
-router.get("/me", auth(...ALL_ROLES), AuthController.getMe);
+router.get(
+	"/profile",
+	verifyToken(),
+	verifyRole(...ALL_ROLES),
+	AuthController.getMe,
+);
+router.get(
+	"/me",
+	verifyToken(),
+	verifyRole(...ALL_ROLES),
+	AuthController.getMe,
+);
 
 router.patch(
 	"/profile",
-	auth(...ALL_ROLES),
+	verifyToken(),
+	verifyRole(...ALL_ROLES),
 	validateRequest(AuthValidation.UpdateProfileZodSchema),
 	AuthController.updateProfile,
 );
@@ -71,14 +88,16 @@ router.post(
 
 router.patch(
 	"/change-password",
-	auth(...ALL_ROLES),
+	verifyToken(),
+	verifyRole(...ALL_ROLES),
 	validateRequest(AuthValidation.ChangePasswordZodSchema),
 	AuthController.changePassword,
 );
 
 router.patch(
 	"/profile-image",
-	auth(...ALL_ROLES),
+	verifyToken(),
+	verifyRole(...ALL_ROLES),
 	upload.single("profileImage"),
 	AuthController.uploadProfileImage,
 );

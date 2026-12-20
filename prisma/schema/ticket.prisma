@@ -1,0 +1,28 @@
+model Ticket {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  bookingId    String       @map("booking_id") @db.Uuid
+  eventId      String       @map("event_id") @db.Uuid
+  ticketTypeId String       @map("ticket_type_id") @db.Uuid
+  ownerId      String       @map("owner_id") @db.Uuid
+  ticketNumber String       @unique @map("ticket_number") @db.VarChar(40)
+  qrTokenHash  String       @unique @map("qr_token_hash") @db.VarChar(128)
+  status       TicketStatus @default(VALID)
+  issuedAt     DateTime     @default(now()) @map("issued_at") @db.Timestamptz(6)
+  usedAt       DateTime?    @map("used_at") @db.Timestamptz(6)
+  cancelledAt  DateTime?    @map("cancelled_at") @db.Timestamptz(6)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  booking     Booking      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  ticketType  TicketType   @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+  owner       User         @relation("TicketOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  checkInLogs CheckInLog[]
+  review      Review?
+
+  @@index([bookingId])
+  @@index([eventId, status])
+  @@index([ticketTypeId])
+  @@index([ownerId])
+  @@map("tickets")
+}

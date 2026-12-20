@@ -1,5 +1,12 @@
 import jwt, { type JwtPayload, type SignOptions } from "jsonwebtoken";
 
+export interface AccessTokenPayload extends JwtPayload {
+	userId: string;
+	role: string;
+	email: string;
+	name: string;
+}
+
 const createToken = (
 	payload: JwtPayload,
 	secret: string,
@@ -11,6 +18,9 @@ const createToken = (
 const verifyToken = (token: string, secret: string) => {
 	try {
 		const verifiedToken = jwt.verify(token, secret);
+		if (typeof verifiedToken === "string") {
+			return { success: false, error: "Invalid token payload." };
+		}
 		return {
 			success: true,
 			data: verifiedToken,

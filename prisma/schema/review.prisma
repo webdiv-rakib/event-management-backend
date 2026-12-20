@@ -1,0 +1,24 @@
+model Review {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  eventId        String       @map("event_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  ticketId       String       @unique @map("ticket_id") @db.Uuid
+  rating         Int
+  comment        String?      @db.Text
+  status         ReviewStatus @default(PENDING)
+  moderatedById  String?      @map("moderated_by_id") @db.Uuid
+  moderatedAt    DateTime?    @map("moderated_at") @db.Timestamptz(6)
+  moderationNote String?      @map("moderation_note") @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event     Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  moderator User?  @relation("ReviewModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, userId])
+  @@index([eventId, status])
+  @@index([status, createdAt])
+  @@map("reviews")
+}

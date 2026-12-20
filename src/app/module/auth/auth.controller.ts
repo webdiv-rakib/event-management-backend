@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import httpStatus from "http-status";
+import config from "../../config";
 import { AppError } from "../../errors/AppError";
 import { getAuthUser } from "../../middleware/checkAuth";
 import { catchAsync } from "../../utils/catchAsync";
@@ -37,7 +38,7 @@ const verifyEmail = catchAsync(async (req: Request, res: Response) => {
 		statusCode: httpStatus.CREATED,
 		success: true,
 		message: "Email verified and account registered successfully",
-		data: result,
+		data: { user: result.user },
 	});
 });
 
@@ -49,7 +50,7 @@ const loginUser = catchAsync(async (req: Request, res: Response) => {
 		statusCode: httpStatus.OK,
 		success: true,
 		message: "User logged in successfully",
-		data: result,
+		data: { user: result.user },
 	});
 });
 
@@ -77,7 +78,7 @@ const getMe = catchAsync(async (req: Request, res: Response) => {
 
 const refreshToken = catchAsync(async (req: Request, res: Response) => {
 	const incomingRefreshToken =
-		req.cookies?.refreshToken || req.body?.refreshToken;
+		req.cookies?.[config.jwt_refresh_cookie_name] || req.body?.refreshToken;
 
 	if (!incomingRefreshToken) {
 		throw new AppError(httpStatus.UNAUTHORIZED, "Refresh token is missing");
@@ -90,7 +91,7 @@ const refreshToken = catchAsync(async (req: Request, res: Response) => {
 		statusCode: httpStatus.OK,
 		success: true,
 		message: "New tokens generated successfully",
-		data: result,
+		data: { user: result.user },
 	});
 });
 
@@ -102,7 +103,7 @@ const googleLogin = catchAsync(async (req: Request, res: Response) => {
 		statusCode: httpStatus.OK,
 		success: true,
 		message: "User logged in successfully",
-		data: result,
+		data: { user: result.user },
 	});
 });
 

@@ -1,0 +1,35 @@
+model Booking {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  bookingNumber  String        @unique @map("booking_number") @db.VarChar(40)
+  attendeeId     String        @map("attendee_id") @db.Uuid
+  eventId        String        @map("event_id") @db.Uuid
+  status         BookingStatus @default(PENDING)
+  subtotal       Decimal       @db.Decimal(12, 2)
+  discountAmount Decimal       @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  totalAmount    Decimal       @map("total_amount") @db.Decimal(12, 2)
+  currency       String        @default("BDT") @db.Char(3)
+  promoCodeId    String?       @map("promo_code_id") @db.Uuid
+  reservedUntil  DateTime?     @map("reserved_until") @db.Timestamptz(6)
+  confirmedAt    DateTime?     @map("confirmed_at") @db.Timestamptz(6)
+  cancelledAt    DateTime?     @map("cancelled_at") @db.Timestamptz(6)
+  expiredAt      DateTime?     @map("expired_at") @db.Timestamptz(6)
+  attendeeNote   String?       @map("attendee_note") @db.Text
+  idempotencyKey String?       @unique @map("idempotency_key") @db.VarChar(160)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  attendee   User            @relation(fields: [attendeeId], references: [id], onDelete: Restrict)
+  event      Event           @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  promoCode  PromoCode?      @relation(fields: [promoCodeId], references: [id], onDelete: SetNull)
+  items      BookingItem[]
+  payments   Payment[]
+  tickets    Ticket[]
+  refunds    Refund[]
+  promoUsage PromoCodeUsage?
+
+  @@index([attendeeId, createdAt])
+  @@index([eventId, status])
+  @@index([status, reservedUntil])
+  @@index([promoCodeId])
+  @@map("bookings")
+}

@@ -1,0 +1,25 @@
+model Organization {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  name         String             @db.VarChar(180)
+  slug         String             @unique @db.VarChar(200)
+  description  String?            @db.Text
+  logoUrl      String?            @map("logo_url") @db.Text
+  websiteUrl   String?            @map("website_url") @db.Text
+  contactEmail String?            @map("contact_email") @db.VarChar(320)
+  contactPhone String?            @map("contact_phone") @db.VarChar(32)
+  ownerId      String             @map("owner_id") @db.Uuid
+  status       OrganizationStatus @default(PENDING)
+  approvedAt   DateTime?          @map("approved_at") @db.Timestamptz(6)
+  deletedAt    DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner      User                 @relation("OrganizationOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members    OrganizationMember[]
+  events     Event[]
+  promoCodes PromoCode[]
+
+  @@index([ownerId])
+  @@index([status, createdAt])
+  @@map("organizations")
+}

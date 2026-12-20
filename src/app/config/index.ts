@@ -19,9 +19,27 @@ const envSchema = z.object({
 	JWT_REFRESH_SECRET: z.string().min(1, "JWT_REFRESH_SECRET is required"),
 	JWT_ACCESS_EXPIRES_IN: z.string().default("1d"),
 	JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
+	JWT_ACCESS_COOKIE_NAME: z.string().trim().min(1).default("accessToken"),
+	JWT_REFRESH_COOKIE_NAME: z.string().trim().min(1).default("refreshToken"),
+	JWT_ACCESS_COOKIE_MAX_AGE: z.coerce
+		.number()
+		.int()
+		.positive()
+		.default(86400000),
+	JWT_REFRESH_COOKIE_MAX_AGE: z.coerce
+		.number()
+		.int()
+		.positive()
+		.default(604800000),
 	SUPER_ADMIN_NAME: z.string().default("Super Admin"),
 	SUPER_ADMIN_EMAIL: z.string().optional(),
 	SUPER_ADMIN_PASSWORD: z.string().optional(),
+	ADMIN_NAME: z.string().default("Admin"),
+	ADMIN_EMAIL: z.string().optional(),
+	ADMIN_PASSWORD: z.string().optional(),
+	USER_NAME: z.string().default("User"),
+	USER_EMAIL: z.string().optional(),
+	USER_PASSWORD: z.string().optional(),
 	REDIS_USER: z.string().default("default"),
 	REDIS_PASSWORD: z.string().default(""),
 	REDIS_HOST: z.string().default(""),
@@ -62,9 +80,19 @@ export default {
 	jwt_refresh_secret: env.JWT_REFRESH_SECRET,
 	jwt_access_expires_in: env.JWT_ACCESS_EXPIRES_IN,
 	jwt_refresh_expires_in: env.JWT_REFRESH_EXPIRES_IN,
+	jwt_access_cookie_name: env.JWT_ACCESS_COOKIE_NAME,
+	jwt_refresh_cookie_name: env.JWT_REFRESH_COOKIE_NAME,
+	jwt_access_cookie_max_age: env.JWT_ACCESS_COOKIE_MAX_AGE,
+	jwt_refresh_cookie_max_age: env.JWT_REFRESH_COOKIE_MAX_AGE,
 	super_admin_name: env.SUPER_ADMIN_NAME,
 	super_admin_email: env.SUPER_ADMIN_EMAIL,
 	super_admin_password: env.SUPER_ADMIN_PASSWORD,
+	admin_name: env.ADMIN_NAME,
+	admin_email: env.ADMIN_EMAIL,
+	admin_password: env.ADMIN_PASSWORD,
+	user_name: env.USER_NAME,
+	user_email: env.USER_EMAIL,
+	user_password: env.USER_PASSWORD,
 	redis_user: env.REDIS_USER,
 	redis_password: env.REDIS_PASSWORD,
 	redis_host: env.REDIS_HOST.trim(),

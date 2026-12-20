@@ -24,7 +24,7 @@ const getAllUsers = async (query: Record<string, unknown>) => {
 		typeof query.search === "string" ? query.search.trim() : undefined;
 
 	const where: Prisma.UserWhereInput = {
-		isDeleted: false,
+		deletedAt: null,
 		...(role ? { role } : {}),
 		...(status ? { status } : {}),
 		...(search
@@ -57,7 +57,7 @@ const getAllUsers = async (query: Record<string, unknown>) => {
 
 const getUserById = async (id: string) => {
 	const user = await prisma.user.findFirst({
-		where: { id, isDeleted: false },
+		where: { id, deletedAt: null },
 		omit: { password: true },
 	});
 
@@ -70,7 +70,7 @@ const getUserById = async (id: string) => {
 
 const updateUserStatus = async (id: string, status: UserStatus) => {
 	const user = await prisma.user.findFirst({
-		where: { id, isDeleted: false },
+		where: { id, deletedAt: null },
 	});
 
 	if (!user) {
@@ -81,9 +81,7 @@ const updateUserStatus = async (id: string, status: UserStatus) => {
 		where: { id },
 		data: {
 			status,
-			...(status === UserStatus.DELETED
-				? { isDeleted: true, deletedAt: new Date() }
-				: {}),
+			...(status === UserStatus.DELETED ? { deletedAt: new Date() } : {}),
 		},
 		omit: { password: true },
 	});
@@ -91,7 +89,7 @@ const updateUserStatus = async (id: string, status: UserStatus) => {
 
 const updateUserRole = async (id: string, role: Role) => {
 	const user = await prisma.user.findFirst({
-		where: { id, isDeleted: false },
+		where: { id, deletedAt: null },
 	});
 
 	if (!user) {
@@ -107,7 +105,7 @@ const updateUserRole = async (id: string, role: Role) => {
 
 const softDeleteUser = async (id: string) => {
 	const user = await prisma.user.findFirst({
-		where: { id, isDeleted: false },
+		where: { id, deletedAt: null },
 	});
 
 	if (!user) {
@@ -117,7 +115,6 @@ const softDeleteUser = async (id: string) => {
 	return prisma.user.update({
 		where: { id },
 		data: {
-			isDeleted: true,
 			status: UserStatus.DELETED,
 			deletedAt: new Date(),
 		},
