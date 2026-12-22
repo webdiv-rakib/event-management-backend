@@ -630,4 +630,4 @@ No endpoint was runtime-tested. No BE-02 or BE-04 through BE-20 requirements wer
 7. Apply migrations with `npm run prisma:migrate`.
 8. Start with `npm run dev`.
 
-For deployment, apply committed migrations with `npm run prisma:deploy`; do not use `migrate dev` against production.
+For an existing database, apply committed migrations with `npm run prisma:deploy` before starting the server. This includes `fix_user_image_fields_nullable`, which makes the `users.image_url` and `users.image_public_id` columns nullable and sets `image_public_id` to `VARCHAR(255)`, matching the Prisma schema. Do not use `migrate dev` against production.

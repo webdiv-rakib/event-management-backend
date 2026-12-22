@@ -289,7 +289,7 @@
                 "verify-email"
               ]
             },
-            "description": "Public. Verifies OTP, creates user, sets accessToken+refreshToken cookies, returns tokens and user."
+            "description": "Public. Verifies OTP, creates user, sets accessToken+refreshToken cookies, returns tokens and user. imageUrl and imagePublicId are null until a profile image is uploaded."
           },
           "response": [
             {
@@ -312,7 +312,7 @@
               "status": "Created",
               "code": 201,
               "_postman_previewlanguage": "json",
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Email verified and account registered successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phone\": \"+8801700000000\",\n      \"role\": \"ATTENDEE\",\n      \"status\": \"ACTIVE\",\n      \"emailVerified\": true,\n      \"imageUrl\": \"\",\n      \"imagePublicId\": \"\",\n      \"isDeleted\": false,\n      \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n      \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n    },\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Email verified and account registered successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phone\": \"+8801700000000\",\n      \"role\": \"ATTENDEE\",\n      \"status\": \"ACTIVE\",\n      \"emailVerified\": true,\n      \"imageUrl\": null,\n      \"imagePublicId\": null,\n      \"isDeleted\": false,\n      \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n      \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n    },\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\"\n  }\n}"
             }
           ]
         },
@@ -373,7 +373,7 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User logged in successfully\",\n  \"data\": {\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\",\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": \"\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User logged in successfully\",\n  \"data\": {\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\",\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": null\n    }\n  }\n}"
             }
           ]
         },
@@ -586,7 +586,7 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User profile fetched successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"phone\": \"+8801700000000\",\n    \"googleId\": null,\n    \"authProvider\": \"CREDENTIAL\",\n    \"emailVerified\": true,\n    \"role\": \"ATTENDEE\",\n    \"status\": \"ACTIVE\",\n    \"needPasswordChange\": false,\n    \"imageUrl\": \"\",\n    \"imagePublicId\": \"\",\n    \"isDeleted\": false,\n    \"deletedAt\": null,\n    \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n    \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User profile fetched successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"phone\": \"+8801700000000\",\n    \"googleId\": null,\n    \"authProvider\": \"CREDENTIAL\",\n    \"emailVerified\": true,\n    \"role\": \"ATTENDEE\",\n    \"status\": \"ACTIVE\",\n    \"needPasswordChange\": false,\n    \"imageUrl\": null,\n    \"imagePublicId\": null,\n    \"isDeleted\": false,\n    \"deletedAt\": null,\n    \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n    \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n  }\n}"
             }
           ]
         },
@@ -975,7 +975,7 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Users fetched successfully\",\n  \"data\": [\n    {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phone\": \"+8801700000000\",\n      \"role\": \"ATTENDEE\",\n      \"status\": \"ACTIVE\",\n      \"emailVerified\": true,\n      \"imageUrl\": \"\",\n      \"isDeleted\": false,\n      \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n      \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n    }\n  ],\n  \"meta\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"total\": 1,\n    \"totalPages\": 1\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Users fetched successfully\",\n  \"data\": [\n    {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phone\": \"+8801700000000\",\n      \"role\": \"ATTENDEE\",\n      \"status\": \"ACTIVE\",\n      \"emailVerified\": true,\n      \"imageUrl\": null,\n      \"isDeleted\": false,\n      \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n      \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n    }\n  ],\n  \"meta\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"total\": 1,\n    \"totalPages\": 1\n  }\n}"
             }
           ]
         },
