@@ -1,81 +1,310 @@
 import bcrypt from "bcryptjs";
-import { AuthProvider, Role, UserStatus } from "../../generated/prisma/enums";
+import {
+    AuthProvider,
+    EventFormat,
+    EventStatus,
+    EventVisibility,
+    Role,
+    UserStatus,
+} from "../../generated/prisma/enums";
 import config from "../config";
 import { prisma } from "../lib/prisma";
+import { BookingService } from "../module/booking/booking.service";
 
 type SeedUserInput = {
-	name: string;
-	email?: string;
-	password?: string;
-	role: Role;
+    name: string;
+    email?: string;
+    password?: string;
+    role: Role;
 };
 
 const seedUserByRole = async ({
-	name,
-	email,
-	password,
-	role,
+    name,
+    email,
+    password,
+    role,
 }: SeedUserInput) => {
-	const normalizedEmail = email?.trim().toLowerCase();
+    const normalizedEmail = email?.trim().toLowerCase();
 
-	if (!normalizedEmail || !password) {
-		return;
-	}
+    if (!normalizedEmail || !password) {
+        return;
+    }
 
-	const existing = await prisma.user.findUnique({
-		where: { email: normalizedEmail },
-	});
-	if (existing) {
-		return;
-	}
+    const existing = await prisma.user.findUnique({
+        where: { email: normalizedEmail },
+    });
 
-	const hashedPassword = await bcrypt.hash(password, config.bcrypt_salt_rounds);
+    if (existing) {
+        return;
+    }
 
-	await prisma.user.create({
-		data: {
-			name,
-			email: normalizedEmail,
-			password: hashedPassword,
-			role,
-			status: UserStatus.ACTIVE,
-			authProvider: AuthProvider.CREDENTIAL,
-			emailVerified: true,
-		},
-	});
+    const hashedPassword = await bcrypt.hash(
+        password,
+        config.bcrypt_salt_rounds
+    );
 
-	console.log(`Seeded ${role} account: ${normalizedEmail}`);
+    await prisma.user.create({
+        data: {
+            name,
+            email: normalizedEmail,
+            password: hashedPassword,
+            role,
+            status: UserStatus.ACTIVE,
+            authProvider: AuthProvider.CREDENTIAL,
+            emailVerified: true,
+        },
+    });
+
+    console.log(`Seeded ${role} account: ${normalizedEmail}`);
 };
 
 export const seedSuperAdmin = async () => {
-	await seedUserByRole({
-		name: config.super_admin_name || "Super Admin",
-		email: config.super_admin_email,
-		password: config.super_admin_password,
-		role: Role.SUPER_ADMIN,
-	});
+    await seedUserByRole({
+        name: config.super_admin_name || "Super Admin",
+        email: config.super_admin_email,
+        password: config.super_admin_password,
+        role: Role.SUPER_ADMIN,
+    });
 };
 
 export const seedAdmin = async () => {
-	await seedUserByRole({
-		name: config.admin_name || "Admin",
-		email: config.admin_email,
-		password: config.admin_password,
-		role: Role.ADMIN,
-	});
+    await seedUserByRole({
+        name: config.admin_name || "Admin",
+        email: config.admin_email,
+        password: config.admin_password,
+        role: Role.ADMIN,
+    });
 };
 
 export const seedDefaultUser = async () => {
-	await seedUserByRole({
-		name: config.user_name || "User",
-		email: config.user_email,
-		password: config.user_password,
-		role: Role.ATTENDEE,
-	});
+    await seedUserByRole({
+        name: config.user_name || "User",
+        email: config.user_email,
+        password: config.user_password,
+        role: Role.ATTENDEE,
+    });
 };
 
 export const seedDefaultAccounts = async () => {
-	await seedSuperAdmin();
-	await seedAdmin();
-	await seedDefaultUser();
+    await seedSuperAdmin();
+    await seedAdmin();
+    await seedDefaultUser();
 };
 
+// ------------------------------------
+// Default Event Categories
+// ------------------------------------
+
+const defaultCategories = [
+    {
+        name: "Technology",
+        slug: "technology",
+        description: "Technology, software and innovation events.",
+        sortOrder: 1,
+    },
+    {
+        name: "Business",
+        slug: "business",
+        description: "Business, entrepreneurship and networking events.",
+        sortOrder: 2,
+    },
+    {
+        name: "Music",
+        slug: "music",
+        description: "Music concerts and live performances.",
+        sortOrder: 3,
+    },
+    {
+        name: "Education",
+        slug: "education",
+        description: "Educational events and learning sessions.",
+        sortOrder: 4,
+    },
+    {
+        name: "Sports",
+        slug: "sports",
+        description: "Sports competitions and activities.",
+        sortOrder: 5,
+    },
+    {
+        name: "Workshop",
+        slug: "workshop",
+        description: "Practical workshops and training sessions.",
+        sortOrder: 6,
+    },
+    {
+        name: "Arts & Culture",
+        slug: "arts-culture",
+        description: "Arts, culture and creative events.",
+        sortOrder: 7,
+    },
+];
+
+export const seedEventCategories = async () => {
+    for (const category of defaultCategories) {
+        await prisma.eventCategory.upsert({
+            where: {
+                slug: category.slug,
+            },
+            update: {
+                name: category.name,
+                description: category.description,
+                sortOrder: category.sortOrder,
+                isActive: true,
+            },
+            create: category,
+        });
+    }
+
+    console.log("Default event categories seeded successfully.");
+};
+
+// ------------------------------------
+// Demo Published Event
+// ------------------------------------
+
+export const seedDemoEvent = async () => {
+    const organizerEmail = config.super_admin_email?.trim().toLowerCase();
+
+    if (!organizerEmail) {
+        throw new Error("SUPER_ADMIN_EMAIL is missing in environment config.");
+    }
+
+    const organizer = await prisma.user.findUnique({
+        where: {
+            email: organizerEmail,
+        },
+    });
+
+    if (!organizer || organizer.role !== Role.SUPER_ADMIN) {
+        throw new Error(
+            "Super Admin account not found. Check SUPER_ADMIN_EMAIL and seed accounts first."
+        );
+    }
+
+    const category = await prisma.eventCategory.findUnique({
+        where: {
+            slug: "technology",
+        },
+    });
+
+    if (!category) {
+        throw new Error("Technology category was not found.");
+    }
+
+    const startAt = new Date();
+    startAt.setDate(startAt.getDate() + 14);
+    startAt.setHours(10, 0, 0, 0);
+
+    const endAt = new Date(startAt);
+    endAt.setHours(endAt.getHours() + 5);
+
+    const event = await prisma.event.upsert({
+        where: {
+            slug: "eventsphere-demo-tech-conference",
+        },
+        update: {
+            organizerId: organizer.id,
+            categoryId: category.id,
+            status: EventStatus.PUBLISHED,
+            visibility: EventVisibility.PUBLIC,
+            publishedAt: new Date(),
+        },
+        create: {
+            organizerId: organizer.id,
+            categoryId: category.id,
+            title: "EventSphere Demo Tech Conference",
+            slug: "eventsphere-demo-tech-conference",
+            shortDescription:
+                "A demo technology conference for testing EventSphere ticket management.",
+            description:
+                "This is a demo event created through the EventSphere seed script. It can be used to test ticket types, booking and payment features.",
+            format: EventFormat.IN_PERSON,
+            visibility: EventVisibility.PUBLIC,
+            venueName: "International Convention Center",
+            address: "Agrabad, Chattogram",
+            city: "Chattogram",
+            country: "Bangladesh",
+            timezone: "Asia/Dhaka",
+            startAt,
+            endAt,
+            status: EventStatus.PUBLISHED,
+            publishedAt: new Date(),
+            capacity: 200,
+        },
+    });
+
+    console.log("Demo event ready:", event.title);
+    console.log("Event ID:", event.id);
+
+    return event;
+};
+
+export const seedDemoTicketTypes = async (event: { id: string; startAt: Date }) => {
+    const ticketTypes = [
+        { name: "Regular", price: 500, totalQuantity: 150, maxPerBooking: 5 },
+        { name: "VIP", price: 1500, totalQuantity: 50, maxPerBooking: 2 },
+    ];
+
+    const result = [];
+
+    for (const ticketType of ticketTypes) {
+        result.push(
+            await prisma.ticketType.upsert({
+                where: {
+                    eventId_name: { eventId: event.id, name: ticketType.name },
+                },
+                update: { saleEndsAt: event.startAt, status: "ACTIVE" },
+                create: {
+                    ...ticketType,
+                    eventId: event.id,
+                    minPerBooking: 1,
+                    saleStartsAt: new Date(),
+                    saleEndsAt: event.startAt,
+                },
+            }),
+        );
+    }
+
+    console.log("Demo ticket types ready.");
+    return result;
+};
+
+export const seedDemoBooking = async (eventId: string, ticketTypeId: string) => {
+    const email = config.user_email?.trim().toLowerCase();
+    if (!email) return;
+
+    const attendee = await prisma.user.findUnique({ where: { email } });
+    if (!attendee || attendee.role !== Role.ATTENDEE) return;
+
+    const booking = await BookingService.createBooking(
+        attendee.id,
+        { eventId, items: [{ ticketTypeId, quantity: 2 }] },
+        "demo-booking-001",
+    );
+
+    console.log("Demo booking:", booking.bookingNumber, booking.status);
+};
+
+// ------------------------------------
+// Run All Demo Seeds
+// ------------------------------------
+
+const runSeed = async () => {
+    await seedDefaultAccounts();
+    await seedEventCategories();
+    const event = await seedDemoEvent();
+    const [regular] = await seedDemoTicketTypes(event);
+    await seedDemoBooking(event.id, regular!.id);
+
+    console.log("All seed operations completed successfully.");
+};
+
+runSeed()
+    .catch((error) => {
+        console.error("Seed failed:", error);
+        process.exitCode = 1;
+    })
+    .finally(async () => {
+        await prisma.$disconnect();
+    });
