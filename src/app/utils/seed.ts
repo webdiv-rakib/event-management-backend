@@ -78,3 +78,4 @@ export const seedDefaultAccounts = async () => {
 	await seedAdmin();
 	await seedDefaultUser();
 };
+

@@ -22,6 +22,7 @@
 		"start": "tsx src/server.ts",
 		"test": "tsx --test tests/**/*.test.ts",
 		"typecheck": "tsc --noEmit",
+		"seed:demo": "tsx src/app/utils/seed.ts",
 		"prisma:generate": "prisma generate",
 		"prisma:migrate": "prisma migrate dev",
 		"prisma:deploy": "prisma migrate deploy",

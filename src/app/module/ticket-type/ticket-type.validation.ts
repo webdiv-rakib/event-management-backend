@@ -22,8 +22,8 @@ const CreateTicketTypeZodSchema = z.object({
         .int("Quantity must be an integer")
         .positive("Total quantity must be greater than 0"),
 
-    saleStartsAt: z.iso.datetime().optional(),
-    saleEndsAt: z.iso.datetime().optional(),
+    saleStartsAt: z.iso.datetime({ offset: true }).optional(),
+saleEndsAt: z.iso.datetime({ offset: true }).optional(),
 
     minPerBooking: z
         .number()
@@ -72,8 +72,8 @@ const UpdateTicketTypeZodSchema = z.object({
 
     totalQuantity: z.number().int().positive().optional(),
 
-    saleStartsAt: z.iso.datetime().nullable().optional(),
-    saleEndsAt: z.iso.datetime().nullable().optional(),
+    saleStartsAt: z.iso.datetime({ offset: true }).nullable().optional(),
+saleEndsAt: z.iso.datetime({ offset: true }).nullable().optional(),
 
     minPerBooking: z.number().int().positive().optional(),
 

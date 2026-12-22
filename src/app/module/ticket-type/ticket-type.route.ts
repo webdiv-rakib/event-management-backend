@@ -18,7 +18,7 @@ router.post(
 
 // Public: Get ticket types of an event
 router.get(
-    "/event/:eventId",
+    "/events/:eventId",
     TicketTypeController.getTicketTypesByEvent
 );
 
