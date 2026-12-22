@@ -10,33 +10,37 @@ import { BookingRoutes } from "../module/booking/booking.route";
 const router = Router();
 
 const moduleRoutes = [
-	{
-		path: "/auth",
-		route: AuthRoutes,
-	},
-	{
-		path: "/users",
-		route: UserRoutes,
-	},
-	{
-		path: "/events",
-		route: EventRoutes,
-	},
-	{
-		path: "/ticket-types",
-		route: TicketTypeRoutes
-	},
-	{
-		path: "/bookings",
-		route: BookingRoutes
-	}	
+  {
+    path: "/auth",
+    route: AuthRoutes,
+  },
+  {
+    path: "/users",
+    route: UserRoutes,
+  },
+  {
+    path: "/events",
+    route: EventRoutes,
+  },
+  {
+    path: "/ticket-types",
+    route: TicketTypeRoutes,
+  },
+  {
+    path: "/bookings",
+    route: BookingRoutes,
+  },
+  {
+    path: "/tickets",
+    route: BookingRoutes,
+  },
 
-	// Register new modules here:
-	// { path: "/examples", route: ExampleRoutes },
+  // Register new modules here:
+  // { path: "/examples", route: ExampleRoutes },
 ];
 
 for (const route of moduleRoutes) {
-	router.use(route.path, route.route);
+  router.use(route.path, route.route);
 }
 
 export const AppRoutes = router;
