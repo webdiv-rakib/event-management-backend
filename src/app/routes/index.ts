@@ -5,6 +5,7 @@ import { UserRoutes } from "../module/user/user.route";
 import path from "node:path";
 import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
 import { BookingRoutes } from "../module/booking/booking.route";
+import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
 // import { ExampleRoutes } from "../module/_example/example.route";
 
 const router = Router();
@@ -29,6 +30,10 @@ const moduleRoutes = [
 	{
 		path: "/bookings",
 		route: BookingRoutes
+	},
+	{
+		path: "/promo-codes",
+		route: PromoCodeRoutes
 	}	
 
 	// Register new modules here:

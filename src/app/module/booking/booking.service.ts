@@ -13,6 +13,192 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 100;
 
+
+
+const calculateBookingDiscount = (
+    promoCode: {
+        discountType: string;
+        discountValue: Prisma.Decimal;
+        maxDiscountAmount: Prisma.Decimal | null;
+    },
+    subtotal: Prisma.Decimal,
+) => {
+    let discount = promoCode.discountType === "PERCENTAGE"
+        ? subtotal.mul(promoCode.discountValue).div(100)
+        : promoCode.discountValue;
+
+    if (
+        promoCode.maxDiscountAmount &&
+        discount.greaterThan(promoCode.maxDiscountAmount)
+    ) {
+        discount = promoCode.maxDiscountAmount;
+    }
+
+    if (discount.greaterThan(subtotal)) {
+        discount = subtotal;
+    }
+
+    return discount.toDecimalPlaces(2);
+};
+
+const reservePromoCode = async (
+    tx: Prisma.TransactionClient,
+    attendeeId: string,
+    event: {
+        id: string;
+        organizationId: string | null;
+    },
+    subtotal: Prisma.Decimal,
+    code?: string,
+) => {
+    if (!code) {
+        return {
+            promoCodeId: null,
+            discountAmount: new Prisma.Decimal(0),
+            totalAmount: subtotal,
+        };
+    }
+
+    const normalizedCode = code.trim().toUpperCase();
+
+    let promoCode = await tx.promoCode.findUnique({
+        where: { code: normalizedCode },
+    });
+
+    if (!promoCode) {
+        throw new AppError(400, "Invalid promo code");
+    }
+
+    // Serialize concurrent usage attempts for this promo code.
+    await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(
+            hashtext(${`promo:${promoCode.id}`})
+        )
+    `;
+
+    // Re-read after acquiring the lock.
+    promoCode = await tx.promoCode.findUnique({
+        where: { id: promoCode.id },
+    });
+
+    if (!promoCode || promoCode.status !== "ACTIVE") {
+        throw new AppError(400, "Promo code is inactive");
+    }
+
+    const now = new Date();
+
+    if (
+        promoCode.eventId &&
+        promoCode.eventId !== event.id
+    ) {
+        throw new AppError(400, "Promo code is not valid for this event");
+    }
+
+    if (
+        !event.organizationId ||
+        promoCode.organizationId !== event.organizationId
+    ) {
+        throw new AppError(400, "Promo code is not valid for this event");
+    }
+
+    if (promoCode.startsAt && promoCode.startsAt > now) {
+        throw new AppError(400, "Promo code is not active yet");
+    }
+
+    if (promoCode.expiresAt && promoCode.expiresAt <= now) {
+        throw new AppError(400, "Promo code has expired");
+    }
+
+    if (subtotal.lessThan(promoCode.minOrderAmount)) {
+        throw new AppError(
+            400,
+            `Minimum order amount is ${promoCode.minOrderAmount.toString()}`,
+        );
+    }
+
+    if (
+        promoCode.usageLimit !== null &&
+        promoCode.usedCount >= promoCode.usageLimit
+    ) {
+        throw new AppError(400, "Promo code usage limit reached");
+    }
+
+    if (promoCode.perUserLimit !== null) {
+        const userUsageCount = await tx.promoCodeUsage.count({
+            where: {
+                promoCodeId: promoCode.id,
+                userId: attendeeId,
+            },
+        });
+
+        if (userUsageCount >= promoCode.perUserLimit) {
+            throw new AppError(
+                400,
+                "You have reached the usage limit for this promo code",
+            );
+        }
+    }
+
+    // Increment only if the code is still active and has capacity.
+    const updated = await tx.promoCode.updateMany({
+        where: {
+            id: promoCode.id,
+            status: "ACTIVE",
+            ...(promoCode.usageLimit !== null
+                ? { usedCount: { lt: promoCode.usageLimit } }
+                : {}),
+        },
+        data: {
+            usedCount: { increment: 1 },
+        },
+    });
+
+    if (updated.count !== 1) {
+        throw new AppError(409, "Promo code usage limit reached");
+    }
+
+    const discountAmount = calculateBookingDiscount(
+        promoCode,
+        subtotal,
+    );
+
+    return {
+        promoCodeId: promoCode.id,
+        discountAmount,
+        totalAmount: subtotal.sub(discountAmount),
+    };
+};
+
+const releasePromoCodeUsage = async (
+    tx: Prisma.TransactionClient,
+    bookingId: string,
+) => {
+    const usage = await tx.promoCodeUsage.findUnique({
+        where: { bookingId },
+    });
+
+    if (!usage) return;
+
+    // Serialize usage release with new reservations.
+    await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(
+            hashtext(${`promo:${usage.promoCodeId}`})
+        )
+    `;
+
+    await tx.promoCodeUsage.delete({
+        where: { bookingId },
+    });
+
+    await tx.promoCode.update({
+        where: { id: usage.promoCodeId },
+        data: {
+            usedCount: { decrement: 1 },
+        },
+    });
+};
+
+
 // ---------------- CREATE BOOKING ----------------
 
 const createBooking = async (
@@ -30,7 +216,10 @@ const createBooking = async (
             // Check duplicate request
             const existingBooking = await tx.booking.findUnique({
                 where: { idempotencyKey },
-                include: { items: true },
+                include: {
+                    items: true,
+                    promoCode: { select: { code: true } }
+                },
             });
 
             if (existingBooking) {
@@ -53,6 +242,17 @@ const createBooking = async (
                     throw new AppError(
                         409,
                         "Idempotency key was already used with a different request",
+                    );
+                }
+
+                const samePromoCode =
+                    (existingBooking.promoCode?.code ?? null) ===
+                    (payload.promoCode?.trim().toUpperCase() ?? null);
+
+                if (!samePromoCode) {
+                    throw new AppError(
+                        409,
+                        "Idempotency key was already used with a different promo code",
                     );
                 }
 
@@ -81,6 +281,7 @@ const createBooking = async (
                 where: { id: payload.eventId },
                 select: {
                     id: true,
+                    organizationId: true,
                     status: true,
                     startAt: true,
                 },
@@ -176,6 +377,8 @@ const createBooking = async (
                 };
             });
 
+    
+
             // Atomic stock reservation
             const sortedItems = [...bookingItems].sort((a, b) =>
                 a.ticketTypeId.localeCompare(b.ticketTypeId),
@@ -203,6 +406,17 @@ const createBooking = async (
                 }
             }
 
+             const promoResult = await reservePromoCode(
+                tx,
+                attendeeId,
+                {
+                    id: event.id,
+                    organizationId: event.organizationId,
+                },
+                subtotal,
+                payload.promoCode,
+            );
+
             const bookingNumber = `ES-${Date.now()}-${randomBytes(4)
                 .toString("hex")
                 .toUpperCase()}`;
@@ -211,7 +425,7 @@ const createBooking = async (
                 now.getTime() + RESERVATION_MINUTES * 60 * 1000,
             );
 
-            return tx.booking.create({
+            const booking = await tx.booking.create({
                 data: {
                     bookingNumber,
                     idempotencyKey,
@@ -219,8 +433,9 @@ const createBooking = async (
                     eventId: payload.eventId,
                     status: "PENDING",
                     subtotal,
-                    discountAmount: new Prisma.Decimal(0),
-                    totalAmount: subtotal,
+                    promoCodeId: promoResult.promoCodeId,
+                    discountAmount: promoResult.discountAmount,
+                    totalAmount: promoResult.totalAmount,
                     reservedUntil,
                     attendeeNote: payload.attendeeNote,
                     items: {
@@ -229,6 +444,7 @@ const createBooking = async (
                 },
                 include: {
                     items: true,
+                    promoCode: { select: { code: true } },
                     event: {
                         select: {
                             id: true,
@@ -238,8 +454,24 @@ const createBooking = async (
                     },
                 },
             });
+
+            if (promoResult.promoCodeId) {
+                await tx.promoCodeUsage.create({
+                    data: {
+                        promoCodeId: promoResult.promoCodeId,
+                        bookingId: booking.id,
+                        userId: attendeeId,
+                        discountAmount: promoResult.discountAmount,
+                    },
+                });
+            }
+
+
+            return booking;
+
+
         });
-   
+
     } catch (error) {
         if (
             error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -247,7 +479,10 @@ const createBooking = async (
         ) {
             const existing = await prisma.booking.findUnique({
                 where: { idempotencyKey },
-                include: { items: true },
+                include: {
+                    items: true,
+                    promoCode: { select: { code: true } }
+                },
             });
 
             if (existing && existing.attendeeId === attendeeId) {
@@ -266,6 +501,17 @@ const createBooking = async (
                     throw new AppError(
                         409,
                         "Idempotency key was already used with a different request",
+                    );
+                }
+
+                const samePromoCode =
+                    (existing.promoCode?.code ?? null) ===
+                    (payload.promoCode?.trim().toUpperCase() ?? null);
+
+                if (!samePromoCode) {
+                    throw new AppError(
+                        409,
+                        "Idempotency key was already used with a different promo code",
                     );
                 }
 
@@ -434,6 +680,8 @@ const cancelBooking = async (
 
         await releaseReservedStock(tx, booking.items);
 
+        await releasePromoCodeUsage(tx, booking.id);
+
         return tx.booking.findUnique({
             where: { id: bookingId },
             include: {
@@ -495,6 +743,8 @@ const expirePendingBookings = async () => {
                 }
 
                 await releaseReservedStock(tx, booking.items);
+
+                await releasePromoCodeUsage(tx, booking.id);
 
                 return true;
             });

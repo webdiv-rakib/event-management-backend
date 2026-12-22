@@ -8,6 +8,7 @@ const createBookingItemSchema = z.object({
         .number()
         .int("Quantity must be an integer")
         .min(1, "Quantity must be at least 1"),
+    promoCode: z.string().trim().min(3).max(64).optional(),
 });
 
 const createBookingSchema = z
