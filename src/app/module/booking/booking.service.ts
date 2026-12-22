@@ -190,12 +190,22 @@ const releasePromoCodeUsage = async (
         where: { bookingId },
     });
 
-    await tx.promoCode.update({
-        where: { id: usage.promoCodeId },
+    const updated = await tx.promoCode.updateMany({
+        where: {
+            id: usage.promoCodeId,
+            usedCount: { gt: 0 },
+        },
         data: {
             usedCount: { decrement: 1 },
         },
     });
+
+    if (updated.count !== 1) {
+        throw new AppError(
+            409,
+            "Could not release promo code usage.",
+        );
+    }
 };
 
 
@@ -247,7 +257,7 @@ const createBooking = async (
 
                 const samePromoCode =
                     (existingBooking.promoCode?.code ?? null) ===
-                    (payload.promoCode?.trim().toUpperCase() ?? null);
+                    (payload.promoCode?.trim().toUpperCase() || null);
 
                 if (!samePromoCode) {
                     throw new AppError(
@@ -377,7 +387,7 @@ const createBooking = async (
                 };
             });
 
-    
+
 
             // Atomic stock reservation
             const sortedItems = [...bookingItems].sort((a, b) =>
@@ -406,7 +416,7 @@ const createBooking = async (
                 }
             }
 
-             const promoResult = await reservePromoCode(
+            const promoResult = await reservePromoCode(
                 tx,
                 attendeeId,
                 {
@@ -506,7 +516,7 @@ const createBooking = async (
 
                 const samePromoCode =
                     (existing.promoCode?.code ?? null) ===
-                    (payload.promoCode?.trim().toUpperCase() ?? null);
+                    (payload.promoCode?.trim().toUpperCase() || null);
 
                 if (!samePromoCode) {
                     throw new AppError(
@@ -611,7 +621,11 @@ const releaseReservedStock = async (
         quantity: number;
     }[],
 ) => {
-    for (const item of items) {
+    const sortedItems = [...items].sort((a, b) =>
+    a.ticketTypeId.localeCompare(b.ticketTypeId),
+);
+
+for (const item of sortedItems) {
         const updatedRows = await tx.$executeRaw`
             UPDATE "ticket_types"
             SET

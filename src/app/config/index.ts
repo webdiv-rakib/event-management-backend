@@ -58,6 +58,11 @@ const envSchema = z.object({
 	CLOUDINARY_API_SECRET: z.string().default(""),
 	GOOGLE_CLIENT_ID: z.string().default(""),
 	GOOGLE_CLIENT_SECRET: z.string().default(""),
+	STORE_ID: z.string().trim().default(""),
+	STORE_PASSWORD: z.string().trim().default(""),
+	SSL_COMMERZ_IS_LIVE: z
+    .enum(["true", "false"])
+    .default("false"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -117,4 +122,7 @@ export default {
 	cloudinary_api_secret: env.CLOUDINARY_API_SECRET.trim(),
 	google_client_id: env.GOOGLE_CLIENT_ID.trim(),
 	google_client_secret: env.GOOGLE_CLIENT_SECRET.trim(),
+	sslcommerz_store_id: env.STORE_ID.trim(),
+	sslcommerz_store_password: env.STORE_PASSWORD.trim(),
+	sslcommerz_is_live: env.SSL_COMMERZ_IS_LIVE === "true",
 };
