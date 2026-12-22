@@ -1,0 +1,15 @@
+model PaymentWebhook {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  provider        PaymentProvider
+  providerEventId String          @map("provider_event_id") @db.VarChar(255)
+  status          WebhookStatus   @default(RECEIVED)
+  /// Redact credentials, card data, and unnecessary personal data before storage.
+  payload         Json
+  failureReason   String?         @map("failure_reason") @db.Text
+  receivedAt      DateTime        @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt     DateTime?       @map("processed_at") @db.Timestamptz(6)
+
+  @@unique([provider, providerEventId])
+  @@index([status, receivedAt])
+  @@map("payment_webhooks")
+}

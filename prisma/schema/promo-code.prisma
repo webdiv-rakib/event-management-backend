@@ -1,0 +1,29 @@
+model PromoCode {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  organizationId    String            @map("organization_id") @db.Uuid
+  eventId           String?           @map("event_id") @db.Uuid
+  code              String            @unique @db.VarChar(64)
+  description       String?           @db.Text
+  discountType      PromoDiscountType @map("discount_type")
+  discountValue     Decimal           @map("discount_value") @db.Decimal(12, 2)
+  minOrderAmount    Decimal           @default(0) @map("min_order_amount") @db.Decimal(12, 2)
+  maxDiscountAmount Decimal?          @map("max_discount_amount") @db.Decimal(12, 2)
+  usageLimit        Int?              @map("usage_limit")
+  perUserLimit      Int?              @map("per_user_limit")
+  usedCount         Int               @default(0) @map("used_count")
+  startsAt          DateTime?         @map("starts_at") @db.Timestamptz(6)
+  expiresAt         DateTime?         @map("expires_at") @db.Timestamptz(6)
+  status            PromoCodeStatus   @default(ACTIVE)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  event        Event?           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bookings     Booking[]
+  usages       PromoCodeUsage[]
+
+  @@index([organizationId, status])
+  @@index([eventId, status])
+  @@index([status, startsAt, expiresAt])
+  @@map("promo_codes")
+}

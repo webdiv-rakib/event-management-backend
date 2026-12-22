@@ -1,0 +1,51 @@
+model Event {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  organizerId      String          @map("organizer_id") @db.Uuid
+  organizationId   String?         @map("organization_id") @db.Uuid
+  categoryId       String          @map("category_id") @db.Uuid
+  title            String          @db.VarChar(200)
+  slug             String          @unique @db.VarChar(220)
+  shortDescription String?         @map("short_description") @db.VarChar(500)
+  description      String?         @db.Text
+  bannerUrl        String?         @map("banner_url") @db.Text
+  bannerPublicId   String?         @map("banner_public_id") @db.VarChar(255)
+  format           EventFormat     @default(IN_PERSON)
+  visibility       EventVisibility @default(PUBLIC)
+  venueName        String?         @map("venue_name") @db.VarChar(180)
+  address          String?         @db.Text
+  city             String?         @db.VarChar(120)
+  country          String          @default("Bangladesh") @db.VarChar(120)
+  onlineUrl        String?         @map("online_url") @db.Text
+  startAt          DateTime        @map("start_at") @db.Timestamptz(6)
+  endAt            DateTime        @map("end_at") @db.Timestamptz(6)
+  timezone         String          @default("Asia/Dhaka") @db.VarChar(80)
+  status           EventStatus     @default(DRAFT)
+  rejectionReason  String?         @map("rejection_reason") @db.Text
+  moderatedById    String?         @map("moderated_by_id") @db.Uuid
+  moderatedAt      DateTime?       @map("moderated_at") @db.Timestamptz(6)
+  publishedAt      DateTime?       @map("published_at") @db.Timestamptz(6)
+  cancelledAt      DateTime?       @map("cancelled_at") @db.Timestamptz(6)
+  capacity         Int?
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organizer    User                   @relation("EventCreator", fields: [organizerId], references: [id], onDelete: Restrict)
+  organization Organization?          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category     EventCategory          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  moderator    User?                  @relation("EventModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  ticketTypes  TicketType[]
+  bookings     Booking[]
+  tickets      Ticket[]
+  reviews      Review[]
+  promoCodes   PromoCode[]
+  staff        EventStaffAssignment[]
+  checkInLogs  CheckInLog[]
+
+  @@index([organizerId, status])
+  @@index([organizationId, status])
+  @@index([categoryId, status])
+  @@index([status, startAt])
+  @@index([city, startAt])
+  @@index([visibility, status, startAt])
+  @@map("events")
+}

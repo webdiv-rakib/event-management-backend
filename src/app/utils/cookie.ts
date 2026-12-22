@@ -7,6 +7,7 @@ const baseCookieOptions = (): CookieOptions => {
 		httpOnly: true,
 		secure: isProduction,
 		sameSite: isProduction ? "none" : "lax",
+		path: "/",
 	};
 };
 
@@ -16,18 +17,18 @@ export const setAuthCookies = (
 	refreshToken: string,
 ) => {
 	const base = baseCookieOptions();
-	res.cookie("accessToken", accessToken, {
+	res.cookie(config.jwt_access_cookie_name, accessToken, {
 		...base,
-		maxAge: 1000 * 60 * 60 * 24,
+		maxAge: config.jwt_access_cookie_max_age,
 	});
-	res.cookie("refreshToken", refreshToken, {
+	res.cookie(config.jwt_refresh_cookie_name, refreshToken, {
 		...base,
-		maxAge: 1000 * 60 * 60 * 24 * 7,
+		maxAge: config.jwt_refresh_cookie_max_age,
 	});
 };
 
 export const clearAuthCookies = (res: Response) => {
 	const base = baseCookieOptions();
-	res.clearCookie("accessToken", base);
-	res.clearCookie("refreshToken", base);
+	res.clearCookie(config.jwt_access_cookie_name, base);
+	res.clearCookie(config.jwt_refresh_cookie_name, base);
 };

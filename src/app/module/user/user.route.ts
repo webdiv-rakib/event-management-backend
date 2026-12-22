@@ -7,11 +7,7 @@ import { UserValidation } from "./user.validation";
 
 const router = Router();
 
-router.get(
-	"/",
-	auth(Role.SUPER_ADMIN, Role.ADMIN),
-	UserController.getAllUsers,
-);
+router.get("/", auth(Role.SUPER_ADMIN, Role.ADMIN), UserController.getAllUsers);
 
 router.get(
 	"/:id",

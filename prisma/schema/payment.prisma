@@ -1,0 +1,29 @@
+model Payment {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  bookingId        String          @map("booking_id") @db.Uuid
+  provider         PaymentProvider
+  status           PaymentStatus   @default(INITIATED)
+  amount           Decimal         @db.Decimal(12, 2)
+  currency         String          @default("BDT") @db.Char(3)
+  transactionId    String?         @unique @map("transaction_id") @db.VarChar(255)
+  gatewaySessionId String?         @unique @map("gateway_session_id") @db.VarChar(255)
+  gatewayPaymentId String?         @unique @map("gateway_payment_id") @db.VarChar(255)
+  checkoutUrl      String?         @map("checkout_url") @db.Text
+  paymentMethod    String?         @map("payment_method") @db.VarChar(100)
+  /// Store only redacted, non-sensitive gateway fields.
+  gatewayResponse  Json?           @map("gateway_response")
+  initiatedAt      DateTime        @default(now()) @map("initiated_at") @db.Timestamptz(6)
+  paidAt           DateTime?       @map("paid_at") @db.Timestamptz(6)
+  failedAt         DateTime?       @map("failed_at") @db.Timestamptz(6)
+  refundedAt       DateTime?       @map("refunded_at") @db.Timestamptz(6)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  refunds Refund[]
+
+  @@index([bookingId, createdAt])
+  @@index([status, createdAt])
+  @@index([provider])
+  @@map("payments")
+}

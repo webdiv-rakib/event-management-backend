@@ -30,6 +30,16 @@ export const globalErrorHandler = (
 		statusCode = err.statusCode;
 		errorMessage = err.message;
 		errorName = err.name;
+	} else if (
+		err instanceof SyntaxError &&
+		"status" in err &&
+		err.status === 400 &&
+		"type" in err &&
+		err.type === "entity.parse.failed"
+	) {
+		statusCode = httpStatus.BAD_REQUEST;
+		errorName = "InvalidJson";
+		errorMessage = "Request body contains invalid JSON";
 	} else if (err instanceof ZodError) {
 		statusCode = httpStatus.BAD_REQUEST;
 		errorName = "ValidationError";

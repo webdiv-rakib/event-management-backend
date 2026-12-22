@@ -1,22 +1,42 @@
 model User {
-  id                 String       @id @default(uuid(7))
-  name               String
-  email              String       @unique
-  password           String?
-  phone              String?
-  googleId           String?      @unique
-  authProvider       AuthProvider @default(CREDENTIAL)
-  emailVerified      Boolean      @default(false)
-  role               Role         @default(USER)
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  name               String       @db.VarChar(160)
+  email              String       @unique @db.VarChar(320)
+  password           String?      @db.Text
+  phone              String?      @db.VarChar(32)
+  authProvider       AuthProvider @default(CREDENTIAL) @map("auth_provider")
+  emailVerified      Boolean      @default(false) @map("email_verified")
+  role               Role         @default(ATTENDEE)
   status             UserStatus   @default(ACTIVE)
-  needPasswordChange Boolean      @default(false)
-  imageUrl           String       @default("")
-  imagePublicId      String       @default("")
-  isDeleted          Boolean      @default(false)
-  deletedAt          DateTime?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
+  needPasswordChange Boolean      @default(false) @map("need_password_change")
+  imageUrl           String?      @map("image_url") @db.Text
+  imagePublicId      String?      @map("image_public_id") @db.VarChar(255)
+  deletedAt          DateTime?    @map("deleted_at") @db.Timestamptz(6)
+  lastLoginAt        DateTime?    @map("last_login_at") @db.Timestamptz(6)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@index([isDeleted], name: "idx_user_isDeleted")
+  authAccounts       AuthAccount[]
+  ownedOrganizations Organization[]         @relation("OrganizationOwner")
+  memberships        OrganizationMember[]
+  invitedMemberships OrganizationMember[]   @relation("MembershipInviter")
+  createdEvents      Event[]                @relation("EventCreator")
+  moderatedEvents    Event[]                @relation("EventModerator")
+  bookings           Booking[]
+  requestedRefunds   Refund[]               @relation("RefundRequester")
+  reviewedRefunds    Refund[]               @relation("RefundReviewer")
+  tickets            Ticket[]               @relation("TicketOwner")
+  staffAssignments   EventStaffAssignment[] @relation("AssignedStaff")
+  assignedStaff      EventStaffAssignment[] @relation("AssignmentCreator")
+  checkedInLogs      CheckInLog[]           @relation("CheckInActor")
+  promoCodeUsages    PromoCodeUsage[]
+  reviews            Review[]
+  moderatedReviews   Review[]               @relation("ReviewModerator")
+  notifications      Notification[]
+  auditLogs          AuditLog[]             @relation("AuditActor")
+
+  @@index([role, status])
+  @@index([deletedAt])
+  @@index([createdAt])
   @@map("users")
 }

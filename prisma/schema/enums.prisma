@@ -1,16 +1,199 @@
 enum Role {
   SUPER_ADMIN
   ADMIN
-  USER
+  ORGANIZER
+  ATTENDEE
+  EVENT_STAFF
+
+  @@map("user_role")
 }
 
 enum UserStatus {
   ACTIVE
   BLOCKED
+  INACTIVE
+  SUSPENDED
   DELETED
+
+  @@map("user_status")
 }
 
 enum AuthProvider {
   CREDENTIAL
   GOOGLE
+
+  @@map("auth_provider")
+}
+
+enum OrganizationStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+
+  @@map("organization_status")
+}
+
+enum MembershipRole {
+  OWNER
+  MANAGER
+  STAFF
+
+  @@map("membership_role")
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  LEFT
+
+  @@map("membership_status")
+}
+
+enum EventFormat {
+  IN_PERSON
+  ONLINE
+  HYBRID
+
+  @@map("event_format")
+}
+
+enum EventStatus {
+  DRAFT
+  PENDING_APPROVAL
+  PUBLISHED
+  REJECTED
+  CANCELLED
+  COMPLETED
+
+  @@map("event_status")
+}
+
+enum EventVisibility {
+  PUBLIC
+  PRIVATE
+  UNLISTED
+
+  @@map("event_visibility")
+}
+
+enum TicketTypeStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("ticket_type_status")
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+  REFUND_REQUESTED
+  PARTIALLY_REFUNDED
+  REFUNDED
+
+  @@map("booking_status")
+}
+
+enum PaymentProvider {
+  SSLCOMMERZ
+
+  @@map("payment_provider")
+}
+
+enum PaymentStatus {
+  INITIATED
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  PARTIALLY_REFUNDED
+  REFUNDED
+
+  @@map("payment_status")
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSING
+  PROCESSED
+  FAILED
+
+  @@map("webhook_status")
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSING
+  COMPLETED
+  FAILED
+
+  @@map("refund_status")
+}
+
+enum PromoDiscountType {
+  PERCENTAGE
+  FIXED
+
+  @@map("promo_discount_type")
+}
+
+enum PromoCodeStatus {
+  ACTIVE
+  INACTIVE
+  EXPIRED
+
+  @@map("promo_code_status")
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  CANCELLED
+  REFUNDED
+
+  @@map("ticket_status")
+}
+
+enum CheckInResult {
+  SUCCESS
+  ALREADY_USED
+  INVALID
+  WRONG_EVENT
+  CANCELLED
+  REFUNDED
+
+  @@map("check_in_result")
+}
+
+enum StaffAssignmentStatus {
+  ACTIVE
+  REVOKED
+
+  @@map("staff_assignment_status")
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("review_status")
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMED
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  TICKET_ISSUED
+  EVENT_UPDATED
+  EVENT_CANCELLED
+  REFUND_UPDATED
+  PROMO_CODE
+  SYSTEM
+
+  @@map("notification_type")
 }
