@@ -1,3 +1,4 @@
+
 import bcrypt from "bcryptjs";
 import { AuthProvider, Role, UserStatus } from "../../generated/prisma/enums";
 import config from "../config";
@@ -78,3 +79,4 @@ export const seedDefaultAccounts = async () => {
 	await seedAdmin();
 	await seedDefaultUser();
 };
+

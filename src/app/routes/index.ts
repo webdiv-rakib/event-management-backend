@@ -2,7 +2,7 @@ import { Router } from "express";
 import { AuthRoutes } from "../module/auth/auth.route";
 import { EventRoutes } from "../module/event/event.route";
 import { UserRoutes } from "../module/user/user.route";
-// import { ExampleRoutes } from "../module/_example/example.route";
+import { BookingRoutes } from "../module/booking/booking.route";
 
 const router = Router();
 
@@ -19,6 +19,10 @@ const moduleRoutes = [
 		path: "/events",
 		route: EventRoutes,
 	},
+	{
+		path: "/bookings",
+		route: BookingRoutes
+	}
 	// Register new modules here:
 	// { path: "/examples", route: ExampleRoutes },
 ];
