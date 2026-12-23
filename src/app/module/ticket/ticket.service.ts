@@ -46,7 +46,8 @@ const generateTickets = async (bookingId: string) => {
       }
 
       if (booking.tickets.length > 0) {
-        throw new Error(
+        throw new AppError(
+          httpStatus.INTERNAL_SERVER_ERROR,
           "Incomplete ticket generation detected. Manual review required.",
         );
       }
@@ -140,7 +141,7 @@ const getMySingleTicket = async (userId: string, ticketId: string) => {
   });
 
   if (!ticket) {
-    throw new Error("Ticket not found");
+    throw new AppError(httpStatus.NOT_FOUND, "Ticket not found");
   }
 
   const { token } = ticketUtils.generateQrToken(ticket.id, ticket.eventId);

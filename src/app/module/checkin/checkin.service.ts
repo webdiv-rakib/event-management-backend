@@ -3,6 +3,7 @@ import { ticketUtils } from "../ticket/ticket.utils";
 import httpStatus from "http-status";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
+import { getIO } from "../../lib/socket";
 import { IVerifyCheckIn } from "./checkin.interface";
 
 const verifyAndCheckInTicket = async ({
@@ -140,6 +141,9 @@ const verifyAndCheckInTicket = async ({
         where: { id: ticket.id },
       });
 
+      // Emit check-in update after successful check-in
+      await emitCheckInUpdate(tx, eventId, ticket.id);
+
       await createScanLog(
         tx,
         "VALID",
@@ -202,6 +206,23 @@ const verifyAndCheckInTicket = async ({
       message: "Ticket cannot be checked in",
     };
   });
+};
+
+const emitCheckInUpdate = async (
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    ticketId: string,
+) => {
+    const io = getIO();
+
+    const room = `event:${eventId}`;
+
+    io.to(room).emit("checkin:update", {
+        eventId,
+        ticketId,
+        status: "CHECKED_IN",
+        checkedInAt: new Date().toISOString(),
+    });
 };
 
 export const checkinService = {

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../errors/AppError";
+import { getIO } from "../../lib/socket";
 import type {
     IBookingQuery,
     ICreateBookingPayload,
@@ -758,6 +759,8 @@ const expirePendingBookings = async () => {
 
                 await releaseReservedStock(tx, booking.items);
 
+                await emitInventoryUpdate(tx, booking.eventId, booking.items);
+
                 await releasePromoCodeUsage(tx, booking.id);
 
                 return true;
@@ -778,6 +781,56 @@ const expirePendingBookings = async () => {
 };
 
 // ---------------- EXPORT ----------------
+
+export const emitInventoryUpdate = async (
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    items: { ticketTypeId: string; quantity: number }[],
+) => {
+    const io = getIO();
+
+    // Collect inventory state per ticket type
+    const ticketTypeIds = [...new Set(items.map((item) => item.ticketTypeId))];
+
+    const ticketTypeStock = await tx.ticketType.findMany({
+        where: {
+            id: { in: ticketTypeIds },
+        },
+        select: {
+            id: true,
+            totalQuantity: true,
+            soldQuantity: true,
+            reservedQuantity: true,
+        },
+    });
+
+    const ticketTypeStockMap = new Map(
+        ticketTypeStock.map((tt) => [tt.id, tt]),
+    );
+
+    const inventoryUpdates = items.map((item) => {
+        const ticketType = ticketTypeStockMap.get(item.ticketTypeId);
+        if (!ticketType) return null;
+
+        const availableQuantity = ticketType.totalQuantity - ticketType.soldQuantity - ticketType.reservedQuantity;
+        const reservedQuantity = ticketType.reservedQuantity;
+        const soldQuantity = ticketType.soldQuantity;
+
+        return {
+            eventId,
+            ticketTypeId: item.ticketTypeId,
+            availableQuantity,
+            reservedQuantity,
+            soldQuantity,
+            updatedAt: new Date().toISOString(),
+        };
+    }).filter(Boolean);
+
+    if (inventoryUpdates.length > 0) {
+        const room = `event:${eventId}`;
+        io.to(room).emit("inventory:update", inventoryUpdates);
+    }
+};
 
 export const BookingService = {
     createBooking,

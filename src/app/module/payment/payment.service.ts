@@ -4,6 +4,8 @@ import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import config from "../../config";
 import { AppError } from "../../errors/AppError";
+import { getIO } from "../../lib/socket";
+import { emitInventoryUpdate } from "../booking/booking.service";
 import type { IInitiatePaymentPayload } from "./payment.interface";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type {
@@ -578,6 +580,14 @@ const processGatewayCallback = async (
                             );
                         }
                     }
+
+                    // Emit inventory update after successful payment confirmation
+                    const items = currentPayment.booking.items.map((item) => ({
+                        ticketTypeId: item.ticketTypeId,
+                        quantity: item.quantity,
+                    }));
+
+                    await emitInventoryUpdate(tx, currentPayment.booking.eventId, items);
                 }
             });
         } else if (
