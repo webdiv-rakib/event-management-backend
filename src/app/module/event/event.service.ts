@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import httpStatus from "http-status";
+import type { Prisma } from "../../../generated/prisma/client";
 import {
 	EventStatus,
 	MembershipRole,
 	MembershipStatus,
 	OrganizationStatus,
 	Role,
+	TicketStatus,
 	TicketTypeStatus,
 } from "../../../generated/prisma/enums";
 import { AppError } from "../../errors/AppError";
@@ -15,8 +17,10 @@ import { slugify } from "../../utils/slug";
 import type {
 	CreateEventPayload,
 	MyEventsQuery,
+	PublicEventsQuery,
 	UpdateEventPayload,
 } from "./event.interface";
+import { getEventLocationError } from "./event.validation";
 
 const publicEventSelect = {
 	id: true,
@@ -71,6 +75,133 @@ const publicEventSelect = {
 		orderBy: { price: "asc" as const },
 	},
 };
+
+const dateBoundary = (value: string, endExclusive = false) => {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+		return new Date(value);
+	}
+	const boundary = new Date(`${value}T00:00:00.000Z`);
+	if (endExclusive) {
+		boundary.setUTCDate(boundary.getUTCDate() + 1);
+	}
+	return boundary;
+};
+
+const buildPublicEventFilters = (query: PublicEventsQuery) => {
+	const now = new Date();
+	const conditions: Prisma.EventWhereInput[] = [
+		{ status: EventStatus.PUBLISHED },
+		{ visibility: "PUBLIC" },
+		{ startAt: { gte: now } },
+		{ category: { is: { isActive: true } } },
+		{
+			OR: [
+				{ organizationId: null },
+				{
+					organization: {
+						is: {
+							status: OrganizationStatus.ACTIVE,
+							deletedAt: null,
+						},
+					},
+				},
+			],
+		},
+	];
+
+	if (query.search) {
+		conditions.push({
+			OR: [
+				{ title: { contains: query.search, mode: "insensitive" } },
+				{ description: { contains: query.search, mode: "insensitive" } },
+				{ venueName: { contains: query.search, mode: "insensitive" } },
+				{ address: { contains: query.search, mode: "insensitive" } },
+				{ city: { contains: query.search, mode: "insensitive" } },
+			],
+		});
+	}
+
+	if (query.category) {
+		const isUuid =
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+				query.category,
+			);
+		conditions.push({
+			category: {
+				is: {
+					isActive: true,
+					...(isUuid ? { id: query.category } : { slug: query.category }),
+				},
+			},
+		});
+	}
+
+	if (query.from) {
+		conditions.push({ startAt: { gte: dateBoundary(query.from) } });
+	}
+	if (query.to) {
+		conditions.push({
+			startAt: {
+				[/^\d{4}-\d{2}-\d{2}$/.test(query.to) ? "lt" : "lte"]: dateBoundary(
+					query.to,
+					/^\d{4}-\d{2}-\d{2}$/.test(query.to),
+				),
+			},
+		});
+	}
+
+	const ticketPriceConditions: Prisma.TicketTypeWhereInput[] = [];
+	if (query.minPrice !== undefined) {
+		ticketPriceConditions.push({ price: { gte: query.minPrice } });
+	}
+	if (query.maxPrice !== undefined) {
+		ticketPriceConditions.push({ price: { lte: query.maxPrice } });
+	}
+	if (query.type === "free") {
+		ticketPriceConditions.push({ price: 0 });
+	} else if (query.type === "paid") {
+		ticketPriceConditions.push({ price: { gt: 0 } });
+	}
+
+	const ticketTypeWhere: Prisma.TicketTypeWhereInput = {
+		status: TicketTypeStatus.ACTIVE,
+		...(ticketPriceConditions.length ? { AND: ticketPriceConditions } : {}),
+	};
+	const eventScopeWhere: Prisma.EventWhereInput = { AND: conditions };
+	const whereConditions = [...conditions];
+	if (ticketPriceConditions.length > 0 || query.sort.startsWith("price_")) {
+		whereConditions.push({ ticketTypes: { some: ticketTypeWhere } });
+	}
+
+	return {
+		where: { AND: whereConditions } satisfies Prisma.EventWhereInput,
+		eventScopeWhere,
+		ticketTypeWhere,
+	};
+};
+
+const serializePublicEvent = <
+	T extends {
+		ticketTypes: Array<{
+			price: { toString(): string };
+			totalQuantity: number;
+			soldQuantity: number;
+			reservedQuantity: number;
+		}>;
+	},
+>(
+	event: T,
+) => ({
+	...event,
+	ticketTypes: event.ticketTypes.map((ticket) => ({
+		...ticket,
+		price: ticket.price.toString(),
+		availableQuantity: Math.max(
+			0,
+			ticket.totalQuantity - ticket.soldQuantity - ticket.reservedQuantity,
+		),
+	})),
+});
 
 const assertCategoryActive = async (categoryId: string) => {
 	const category = await prisma.eventCategory.findFirst({
@@ -223,6 +354,8 @@ const updateEvent = async (
 			startAt: true,
 			endAt: true,
 			status: true,
+			venueName: true,
+			onlineUrl: true,
 		},
 	});
 	if (!existing) {
@@ -249,17 +382,15 @@ const updateEvent = async (
 	}
 
 	const nextFormat = payload.format ?? existing.format;
-	if (nextFormat === "ONLINE" && !payload.onlineUrl) {
-		const event = await prisma.event.findUnique({
-			where: { id },
-			select: { onlineUrl: true },
-		});
-		if (!event?.onlineUrl) {
-			throw new AppError(
-				httpStatus.BAD_REQUEST,
-				"Online events require an onlineUrl",
-			);
-		}
+	const nextVenueName = payload.venueName ?? existing.venueName;
+	const nextOnlineUrl = payload.onlineUrl ?? existing.onlineUrl;
+	const locationError = getEventLocationError(
+		nextFormat,
+		nextVenueName,
+		nextOnlineUrl,
+	);
+	if (locationError) {
+		throw new AppError(httpStatus.BAD_REQUEST, locationError);
 	}
 
 	if (payload.status) {
@@ -385,6 +516,149 @@ const getMyEvents = async (authUser: IAuthUser, query: MyEventsQuery) => {
 	};
 };
 
+const getPublicEvents = async (query: PublicEventsQuery) => {
+	const { where, eventScopeWhere, ticketTypeWhere } =
+		buildPublicEventFilters(query);
+	const skip = (query.page - 1) * query.limit;
+
+	if (query.sort === "price_asc" || query.sort === "price_desc") {
+		const orderBy =
+			query.sort === "price_asc"
+				? [{ _min: { price: "asc" as const } }, { eventId: "asc" as const }]
+				: [{ _max: { price: "desc" as const } }, { eventId: "asc" as const }];
+		const [priceGroups, total] = await Promise.all([
+			prisma.ticketType.groupBy({
+				by: ["eventId"],
+				where: { ...ticketTypeWhere, event: eventScopeWhere },
+				_min: { price: true },
+				_max: { price: true },
+				orderBy,
+				skip,
+				take: query.limit,
+			}),
+			prisma.event.count({ where }),
+		]);
+		const eventIds = priceGroups.map((group) => group.eventId);
+		const events = eventIds.length
+			? await prisma.event.findMany({
+					where: { AND: [where, { id: { in: eventIds } }] },
+					select: publicEventSelect,
+				})
+			: [];
+		const eventsById = new Map(events.map((event) => [event.id, event]));
+		const orderedEvents = eventIds.flatMap((id) => {
+			const event = eventsById.get(id);
+			return event ? [serializePublicEvent(event)] : [];
+		});
+
+		return {
+			events: orderedEvents,
+			meta: {
+				page: query.page,
+				limit: query.limit,
+				total,
+				totalPages: Math.ceil(total / query.limit),
+			},
+		};
+	}
+
+	if (query.sort === "popular") {
+		const popularityTicketFilter: Prisma.TicketWhereInput = {
+			status: { in: [TicketStatus.VALID, TicketStatus.USED] },
+		};
+		const popularEventWhere: Prisma.EventWhereInput = {
+			AND: [where, { tickets: { some: popularityTicketFilter } }],
+		};
+		const [total, popularEventCount] = await Promise.all([
+			prisma.event.count({ where }),
+			prisma.event.count({ where: popularEventWhere }),
+		]);
+		const popularEventTake = Math.max(
+			0,
+			Math.min(query.limit, popularEventCount - skip),
+		);
+		const popularGroups = popularEventTake
+			? await prisma.ticket.groupBy({
+					by: ["eventId"],
+					where: {
+						...popularityTicketFilter,
+						event: where,
+					},
+					_count: { eventId: true },
+					orderBy: [{ _count: { eventId: "desc" } }, { eventId: "asc" }],
+					skip,
+					take: popularEventTake,
+				})
+			: [];
+		const popularEventIds = popularGroups.map((group) => group.eventId);
+		const zeroPopularityTake = query.limit - popularEventIds.length;
+		const zeroPopularitySkip = Math.max(0, skip - popularEventCount);
+		const [popularEvents, zeroPopularityEvents] = await Promise.all([
+			popularEventIds.length
+				? prisma.event.findMany({
+						where: { AND: [where, { id: { in: popularEventIds } }] },
+						select: publicEventSelect,
+					})
+				: Promise.resolve([]),
+			zeroPopularityTake
+				? prisma.event.findMany({
+						where: {
+							AND: [where, { tickets: { none: popularityTicketFilter } }],
+						},
+						skip: zeroPopularitySkip,
+						take: zeroPopularityTake,
+						orderBy: [{ startAt: "asc" }, { id: "asc" }],
+						select: publicEventSelect,
+					})
+				: Promise.resolve([]),
+		]);
+		const popularEventsById = new Map(
+			popularEvents.map((event) => [event.id, event]),
+		);
+		const events = [
+			...popularEventIds.flatMap((eventId) => {
+				const event = popularEventsById.get(eventId);
+				return event ? [serializePublicEvent(event)] : [];
+			}),
+			...zeroPopularityEvents.map(serializePublicEvent),
+		];
+		return {
+			events,
+			meta: {
+				page: query.page,
+				limit: query.limit,
+				total,
+				totalPages: Math.ceil(total / query.limit),
+			},
+		};
+	}
+
+	const orderBy: Prisma.EventOrderByWithRelationInput[] = [
+		{ startAt: "asc" },
+		{ id: "asc" },
+	];
+	const [events, total] = await Promise.all([
+		prisma.event.findMany({
+			where,
+			skip,
+			take: query.limit,
+			orderBy,
+			select: publicEventSelect,
+		}),
+		prisma.event.count({ where }),
+	]);
+
+	return {
+		events: events.map(serializePublicEvent),
+		meta: {
+			page: query.page,
+			limit: query.limit,
+			total,
+			totalPages: Math.ceil(total / query.limit),
+		},
+	};
+};
+
 const getPublicEvent = async (id: string) => {
 	const event = await prisma.event.findFirst({
 		where: {
@@ -397,17 +671,7 @@ const getPublicEvent = async (id: string) => {
 	if (!event) {
 		throw new AppError(httpStatus.NOT_FOUND, "Event not found");
 	}
-	return {
-		...event,
-		ticketTypes: event.ticketTypes.map((ticket) => ({
-			...ticket,
-			price: ticket.price.toString(),
-			availableQuantity: Math.max(
-				0,
-				ticket.totalQuantity - ticket.soldQuantity - ticket.reservedQuantity,
-			),
-		})),
-	};
+	return serializePublicEvent(event);
 };
 
 export const EventService = {
@@ -415,5 +679,6 @@ export const EventService = {
 	updateEvent,
 	deleteEvent,
 	getMyEvents,
+	getPublicEvents,
 	getPublicEvent,
 };
