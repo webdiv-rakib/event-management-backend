@@ -23,8 +23,6 @@ const moduleRoutes = [
 		path: "/ticket-type",
 		route: TicketTypeRoutes
 	}
-	// Register new modules here:
-	// { path: "/examples", route: ExampleRoutes },
 ];
 
 for (const route of moduleRoutes) {
