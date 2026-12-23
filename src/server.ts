@@ -8,7 +8,6 @@ import {
 	isRedisConfigured,
 	redisClient,
 } from "./app/lib/redis";
-import { seedDefaultAccounts } from "./app/utils/seed";
 import { startBookingExpiryWorker, stopBookingExpiryWorker } from "./app/module/booking/booking.worker";
 
 const PORT = config.port;
@@ -40,8 +39,6 @@ const main = async () => {
 		} else {
 			console.log("SMTP not configured (skipping startup verification).");
 		}
-
-		await seedDefaultAccounts();
 
 		startBookingExpiryWorker();
 

@@ -4,6 +4,7 @@ import { EventRoutes } from "../module/event/event.route";
 import { UserRoutes } from "../module/user/user.route";
 import { BookingRoutes } from "../module/booking/booking.route";
 
+
 const router = Router();
 
 const moduleRoutes = [
@@ -23,8 +24,7 @@ const moduleRoutes = [
 		path: "/bookings",
 		route: BookingRoutes
 	}
-	// Register new modules here:
-	// { path: "/examples", route: ExampleRoutes },
+
 ];
 
 for (const route of moduleRoutes) {
