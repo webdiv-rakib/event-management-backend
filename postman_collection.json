@@ -31,6 +31,14 @@
       "value": ""
     },
     {
+      "key": "organizerId",
+      "value": ""
+    },
+    {
+      "key": "moderationEventId",
+      "value": ""
+    },
+    {
       "key": "discoverySearch",
       "value": "music"
     },
@@ -376,6 +384,29 @@
             },
             "description": "Public. Sets accessToken+refreshToken cookies and returns tokens + basic user."
           },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.accessToken) {",
+                  "    pm.collectionVariables.set(\"accessToken\", body.data.accessToken);",
+                  "  }",
+                  "  if (body.data && body.data.refreshToken) {",
+                  "    pm.collectionVariables.set(\"refreshToken\", body.data.refreshToken);",
+                  "  }",
+                  "  if (body.data && body.data.user && body.data.user.id) {",
+                  "    pm.collectionVariables.set(\"userId\", body.data.user.id);",
+                  "  }",
+                  "}",
+                  "pm.test(\"login returns HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "response": [
             {
               "name": "Success",
@@ -1238,6 +1269,198 @@
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User deleted successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"isDeleted\": true,\n    \"status\": \"DELETED\"\n  }\n}"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Admin Moderation",
+      "description": "Admin-only organizer management, event moderation, and platform statistics APIs.",
+      "item": [
+        {
+          "name": "List Organizers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"returns paginated organizer data\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.be.an(\"array\");",
+                  "  pm.expect(body.meta.page).to.eql(1);",
+                  "  pm.expect(body.meta.limit).to.eql(10);",
+                  "  if (body.data.length > 0) pm.collectionVariables.set(\"organizerId\", body.data[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/organizers?page=1&limit=10&search=&sort=createdAt_desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "organizers"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "search", "value": "" },
+                { "key": "sort", "value": "createdAt_desc" }
+              ]
+            },
+            "description": "Protected: ADMIN only. Supports page, limit, search, status, and sorting."
+          },
+          "response": []
+        },
+        {
+          "name": "Approve Organizer",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/organizers/{{organizerId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "organizers", "{{organizerId}}", "approve"]
+            },
+            "description": "Protected: ADMIN only. Approves the organizer's owned organization."
+          },
+          "response": []
+        },
+        {
+          "name": "Block Organizer",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/organizers/{{organizerId}}/block",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "organizers", "{{organizerId}}", "block"]
+            },
+            "description": "Protected: ADMIN only. Blocks the organizer account and suspends owned organizations."
+          },
+          "response": []
+        },
+        {
+          "name": "Unblock Organizer",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/organizers/{{organizerId}}/unblock",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "organizers", "{{organizerId}}", "unblock"]
+            },
+            "description": "Protected: ADMIN only. Reactivates a blocked organizer."
+          },
+          "response": []
+        },
+        {
+          "name": "Approve Event",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/events/{{moderationEventId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "events", "{{moderationEventId}}", "approve"]
+            },
+            "description": "Protected: ADMIN only. Sets PENDING_APPROVAL to APPROVED without changing public visibility."
+          },
+          "response": []
+        },
+        {
+          "name": "Reject Event",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Event information does not meet platform guidelines.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/events/{{moderationEventId}}/reject",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "events", "{{moderationEventId}}", "reject"]
+            },
+            "description": "Protected: ADMIN only. Stores an optional 1-1000 character moderation reason."
+          },
+          "response": []
+        },
+        {
+          "name": "Reject Event Without Reason",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/events/{{moderationEventId}}/reject",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "events", "{{moderationEventId}}", "reject"]
+            },
+            "description": "Protected: ADMIN only. Rejection reason is optional."
+          },
+          "response": []
+        },
+        {
+          "name": "Platform Statistics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"contains all platform KPI fields\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.have.keys(\"totalUsers\", \"totalOrganizers\", \"totalEvents\", \"totalBookings\", \"totalRevenue\", \"revenueByCurrency\", \"revenueDefinition\");",
+                  "  pm.expect(body.data.totalUsers).to.be.a(\"number\");",
+                  "  pm.expect(body.data.totalOrganizers).to.be.a(\"number\");",
+                  "  pm.expect(body.data.totalEvents).to.be.a(\"number\");",
+                  "  pm.expect(body.data.totalBookings).to.be.a(\"number\");",
+                  "  pm.expect(body.data.totalRevenue).to.be.a(\"number\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "stats"]
+            },
+            "description": "Protected: ADMIN only. Returns total users, organizers, events, successful bookings, and net revenue."
+          },
+          "response": []
         }
       ]
     },
