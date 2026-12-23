@@ -3,10 +3,8 @@ import { AuthRoutes } from "../module/auth/auth.route";
 import { EventRoutes } from "../module/event/event.route";
 import { UserRoutes } from "../module/user/user.route";
 import path from "node:path";
-import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
-import { BookingRoutes } from "../module/booking/booking.route";
-import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
 import { PaymentRoutes } from "../module/payment/payment.route";
+import { BookingRoutes } from "../module/booking/booking.route";
 // import { ExampleRoutes } from "../module/_example/example.route";
 
 const router = Router();
@@ -25,16 +23,8 @@ const moduleRoutes = [
 		route: EventRoutes,
 	},
 	{
-		path: "/ticket-types",
-		route: TicketTypeRoutes
-	},
-	{
 		path: "/bookings",
 		route: BookingRoutes
-	},
-	{
-		path: "/promo-codes",
-		route: PromoCodeRoutes
 	},
 	{
 		path: "/payments",
