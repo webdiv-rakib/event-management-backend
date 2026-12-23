@@ -8,7 +8,7 @@ import {
 	isRedisConfigured,
 	redisClient,
 } from "./app/lib/redis";
-import { seedDefaultAccounts } from "./app/utils/seed";
+
 
 const PORT = config.port;
 let server: Server | undefined;
@@ -40,7 +40,6 @@ const main = async () => {
 			console.log("SMTP not configured (skipping startup verification).");
 		}
 
-		await seedDefaultAccounts();
 
 		server = app.listen(PORT, () => {
 			console.log(`${config.app_name} server is running on port ${PORT}`);
