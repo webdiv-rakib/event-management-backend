@@ -2,9 +2,7 @@ import { Router } from "express";
 import { AuthRoutes } from "../module/auth/auth.route";
 import { EventRoutes } from "../module/event/event.route";
 import { UserRoutes } from "../module/user/user.route";
-import path from "node:path";
 import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
-// import { ExampleRoutes } from "../module/_example/example.route";
 
 const router = Router();
 
