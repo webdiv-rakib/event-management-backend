@@ -5,35 +5,37 @@ import config from "../config";
 let io: Server;
 
 export const initSocket = (httpServer: HttpServer): Server => {
-  const allowedOrigins = new Set([
-    config.frontend_url,
-    ...config.allowed_origins,
-  ]);
+	const allowedOrigins = new Set([
+		config.frontend_url,
+		...config.allowed_origins,
+	]);
 
-  io = new Server(httpServer, {
-    cors: {
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ""))) {
-          callback(null, true);
-          return;
-        }
+	io = new Server(httpServer, {
+		cors: {
+			origin: (origin, callback) => {
+				if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ""))) {
+					callback(null, true);
+					return;
+				}
 
-        callback(new Error(`Origin ${origin} is not allowed by Socket.IO CORS`));
-      },
-      methods: ["GET", "POST"],
-      credentials: true,
-    },
-  });
+				callback(
+					new Error(`Origin ${origin} is not allowed by Socket.IO CORS`),
+				);
+			},
+			methods: ["GET", "POST"],
+			credentials: true,
+		},
+	});
 
-  console.log("Socket.IO server initialized successfully.");
+	console.log("Socket.IO server initialized successfully.");
 
-  return io;
+	return io;
 };
 
 export const getIO = (): Server => {
-  if (!io) {
-    throw new Error("Socket.IO has not been initialized yet.");
-  }
+	if (!io) {
+		throw new Error("Socket.IO has not been initialized yet.");
+	}
 
-  return io;
+	return io;
 };

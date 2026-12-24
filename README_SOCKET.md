@@ -1,4 +1,4 @@
-# Socket.IO Real-Time Backend Integration (BE-17)
+# Socket.IO Real-Time Backend Integration
 
 ## Overview
 
