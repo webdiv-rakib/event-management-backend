@@ -212,8 +212,14 @@ export const seedDemoPromoCode = async (event: {
 	organizationId: string | null;
 	startAt: Date;
 }) => {
+	if (!event.organizationId) {
+		throw new Error(
+			"Cannot seed promo code: Demo event must belong to an organization.",
+		);
+	}
+
 	const data = {
-		organizationId: event.organizationId!,
+		organizationId: event.organizationId,
 		eventId: event.id,
 		status: "ACTIVE" as const,
 		startsAt: new Date(),
@@ -272,9 +278,12 @@ export const seedDemoEvent = async (organization: { id: string; ownerId: string 
 			organizerId: organization.ownerId,
 			organizationId: organization.id,
 			categoryId: category.id,
+			startAt,
+			endAt,
 			status: EventStatus.PUBLISHED,
 			visibility: EventVisibility.PUBLIC,
 			publishedAt: new Date(),
+			capacity: 200,
 		},
 		create: {
 			organizerId: organization.ownerId,
@@ -358,15 +367,14 @@ export const seedDemoBooking = async (eventId: string, ticketTypeId: string) => 
 // ------------------------------------
 
 const runSeed = async () => {
-    await seedDefaultAccounts();
-    await seedEventCategories();
-    const organization = await seedDemoOrganization();
-    const event = await seedDemoEvent(organization);
-    const [regular] = await seedDemoTicketTypes(event);
-    await seedDemoPromoCode(event);
-    await seedDemoBooking(event.id, regular!.id);
+	await seedDefaultAccounts();
+	await seedEventCategories();
+	const organization = await seedDemoOrganization();
+	const event = await seedDemoEvent(organization);
+	await seedDemoTicketTypes(event);
+	await seedDemoPromoCode(event);
 
-    console.log("All seed operations completed successfully.");
+	console.log("All seed operations completed successfully.");
 };
 
 runSeed()
