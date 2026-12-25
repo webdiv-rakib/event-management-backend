@@ -37,6 +37,12 @@ const envSchema = z.object({
 	ADMIN_NAME: z.string().default("Admin"),
 	ADMIN_EMAIL: z.string().optional(),
 	ADMIN_PASSWORD: z.string().optional(),
+	ORGANIZER_NAME: z.string().default("Organizer"),
+	ORGANIZER_EMAIL: z.string().optional(),
+	ORGANIZER_PASSWORD: z.string().optional(),
+	EVENT_STAFF_NAME: z.string().default("Event Staff"),
+	EVENT_STAFF_EMAIL: z.string().optional(),
+	EVENT_STAFF_PASSWORD: z.string().optional(),
 	USER_NAME: z.string().default("User"),
 	USER_EMAIL: z.string().optional(),
 	USER_PASSWORD: z.string().optional(),
@@ -52,6 +58,11 @@ const envSchema = z.object({
 	CLOUDINARY_API_SECRET: z.string().default(""),
 	GOOGLE_CLIENT_ID: z.string().default(""),
 	GOOGLE_CLIENT_SECRET: z.string().default(""),
+	STORE_ID: z.string().trim().default(""),
+	STORE_PASSWORD: z.string().trim().default(""),
+	SSL_COMMERZ_IS_LIVE: z
+    .enum(["true", "false"])
+    .default("false"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -90,6 +101,12 @@ export default {
 	admin_name: env.ADMIN_NAME,
 	admin_email: env.ADMIN_EMAIL,
 	admin_password: env.ADMIN_PASSWORD,
+	organizer_name: env.ORGANIZER_NAME,
+	organizer_email: env.ORGANIZER_EMAIL,
+	organizer_password: env.ORGANIZER_PASSWORD,
+	event_staff_name: env.EVENT_STAFF_NAME,
+	event_staff_email: env.EVENT_STAFF_EMAIL,
+	event_staff_password: env.EVENT_STAFF_PASSWORD,
 	user_name: env.USER_NAME,
 	user_email: env.USER_EMAIL,
 	user_password: env.USER_PASSWORD,
@@ -105,4 +122,7 @@ export default {
 	cloudinary_api_secret: env.CLOUDINARY_API_SECRET.trim(),
 	google_client_id: env.GOOGLE_CLIENT_ID.trim(),
 	google_client_secret: env.GOOGLE_CLIENT_SECRET.trim(),
+	sslcommerz_store_id: env.STORE_ID.trim(),
+	sslcommerz_store_password: env.STORE_PASSWORD.trim(),
+	sslcommerz_is_live: env.SSL_COMMERZ_IS_LIVE === "true",
 };

@@ -3,6 +3,7 @@ import { AuthRoutes } from "../module/auth/auth.route";
 import { EventRoutes } from "../module/event/event.route";
 import { UserRoutes } from "../module/user/user.route";
 import { BookingRoutes } from "../module/booking/booking.route";
+import { PaymentRoutes } from "../module/payment/payment.route";
 
 
 const router = Router();
@@ -23,8 +24,11 @@ const moduleRoutes = [
 	{
 		path: "/bookings",
 		route: BookingRoutes
+	},
+	{
+		path: "/payments",
+		route: PaymentRoutes
 	}
-
 ];
 
 for (const route of moduleRoutes) {
