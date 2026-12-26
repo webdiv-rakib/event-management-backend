@@ -1,11 +1,13 @@
 import { Router } from "express";
-import { AuthRoutes } from "../module/auth/auth.route";
 import { AdminRoutes } from "../module/admin/admin.route";
-import { EventRoutes } from "../module/event/event.route";
-import { UserRoutes } from "../module/user/user.route";
-import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
+import { AuthRoutes } from "../module/auth/auth.route";
 import { BookingRoutes } from "../module/booking/booking.route";
+import { EventRoutes } from "../module/event/event.route";
+import { PaymentRoutes } from "../module/payment/payment.route";
+import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
 import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
+import { UserRoutes } from "../module/user/user.route";
+// import { ExampleRoutes } from "../module/_example/example.route";
 
 const router = Router();
 
@@ -23,20 +25,29 @@ const moduleRoutes = [
 		route: EventRoutes,
 	},
 	{
-		path: "/promo-codes",
-		route: PromoCodeRoutes
+		path: "/ticket-type",
+		route: TicketTypeRoutes,
+	},
+	{
+		// Alias used by the QR tickets branch.
+		path: "/ticket-types",
+		route: TicketTypeRoutes,
 	},
 	{
 		path: "/bookings",
-		route: BookingRoutes
+		route: BookingRoutes,
+	},
+	{
+		path: "/promo-codes",
+		route: PromoCodeRoutes,
+	},
+	{
+		path: "/payments",
+		route: PaymentRoutes,
 	},
 	{
 		path: "/admin",
 		route: AdminRoutes,
-	},
-	{
-		path: "/ticket-type",
-		route: TicketTypeRoutes,
 	},
 	// Register new modules here:
 	// { path: "/examples", route: ExampleRoutes },

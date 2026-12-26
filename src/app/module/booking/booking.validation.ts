@@ -12,6 +12,7 @@ const createBookingItemSchema = z.object({
 
 const createBookingSchema = z
     .object({
+        promoCode: z.string().trim().min(3).max(64).optional(),
         eventId: z.string().uuid("Invalid event ID"),
         items: z
             .array(createBookingItemSchema)
