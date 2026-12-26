@@ -8,10 +8,16 @@ export const isRedisConfigured = (): boolean => Boolean(config.redis_host);
 export const redisClient = createClient({
 	username: config.redis_user,
 	password: config.redis_password || undefined,
-	socket: {
-		host: config.redis_host || "localhost",
-		port: Number(config.redis_port),
-	},
+	socket: config.redis_tls
+		? {
+				host: config.redis_host || "localhost",
+				port: Number(config.redis_port),
+				tls: true,
+			}
+		: {
+				host: config.redis_host || "localhost",
+				port: Number(config.redis_port),
+			},
 });
 
 redisClient.on("error", (err) => {
