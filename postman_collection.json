@@ -29,6 +29,30 @@
     {
       "key": "categoryId",
       "value": ""
+    },
+    {
+      "key": "discoverySearch",
+      "value": "music"
+    },
+    {
+      "key": "discoveryCategory",
+      "value": "music"
+    },
+    {
+      "key": "discoveryFrom",
+      "value": "2026-12-25"
+    },
+    {
+      "key": "discoveryTo",
+      "value": "2027-01-15"
+    },
+    {
+      "key": "discoveryMinPrice",
+      "value": "0"
+    },
+    {
+      "key": "discoveryMaxPrice",
+      "value": "1000"
     }
   ],
   "auth": {
@@ -1372,6 +1396,383 @@
               ]
             },
             "description": "Public: returns PUBLISHED and PUBLIC events with category, venue/online information, organizer summary, and active ticket tiers."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Public Event Discovery",
+      "description": "Public GET /events discovery scenarios. Run this folder with Postman Collection Runner or Newman.",
+      "item": [
+        {
+          "name": "Successful Discovery Queries",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test(\"returns event data and accurate pagination metadata\", function () {",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    pm.expect(body.meta).to.be.an(\"object\");",
+                  "    const page = Number(pm.request.url.query.get(\"page\") || \"1\");",
+                  "    const limit = Number(pm.request.url.query.get(\"limit\") || \"10\");",
+                  "    pm.expect(body.meta.page).to.eql(page);",
+                  "    pm.expect(body.meta.limit).to.eql(limit);",
+                  "    pm.expect(body.meta.total).to.be.a(\"number\");",
+                  "    pm.expect(body.meta.totalPages).to.eql(Math.ceil(body.meta.total / limit));",
+                  "});",
+                  "pm.test(\"only public published events are returned\", function () {",
+                  "    pm.expect(body.data.every(function (event) {",
+                  "        return event.status === \"PUBLISHED\" && event.visibility === \"PUBLIC\";",
+                  "    })).to.eql(true);",
+                  "});",
+                  "pm.test(\"only upcoming events are returned\", function () {",
+                  "    pm.expect(body.data.every(function (event) {",
+                  "        return new Date(event.startAt).getTime() >= Date.now();",
+                  "    })).to.eql(true);",
+                  "});",
+                  "const requestedType = pm.request.url.query.get(\"type\");",
+                  "const minPrice = pm.request.url.query.get(\"minPrice\");",
+                  "const maxPrice = pm.request.url.query.get(\"maxPrice\");",
+                  "const hasMinPrice = minPrice !== null && minPrice !== undefined;",
+                  "const hasMaxPrice = maxPrice !== null && maxPrice !== undefined;",
+                  "if (requestedType || hasMinPrice || hasMaxPrice) {",
+                  "    pm.test(\"each result has a ticket tier satisfying the price filters\", function () {",
+                  "        pm.expect(body.data.every(function (event) {",
+                  "            return event.ticketTypes.some(function (ticket) {",
+                  "                const price = Number(ticket.price);",
+                  "                return (!requestedType || (requestedType === \"free\" ? price === 0 : price > 0))",
+                  "                    && (!hasMinPrice || price >= Number(minPrice))",
+                  "                    && (!hasMaxPrice || price <= Number(maxPrice));",
+                  "            });",
+                  "        })).to.eql(true);",
+                  "    });",
+                  "}",
+                  "const sort = pm.request.url.query.get(\"sort\") || \"date\";",
+                  "if (sort === \"date\") {",
+                  "    pm.test(\"date sort is ascending\", function () {",
+                  "        for (let index = 1; index < body.data.length; index += 1) {",
+                  "            pm.expect(new Date(body.data[index - 1].startAt).getTime())",
+                  "                .to.be.at.most(new Date(body.data[index].startAt).getTime());",
+                  "        }",
+                  "    });",
+                  "} else if (sort === \"price_asc\" || sort === \"price_desc\") {",
+                  "    pm.test(\"ticket price sort follows the requested direction\", function () {",
+                  "        const eventPrice = function (event) {",
+                  "            const prices = event.ticketTypes.map(function (ticket) { return Number(ticket.price); })",
+                  "                .filter(function (price) {",
+                  "                    return (!requestedType || (requestedType === \"free\" ? price === 0 : price > 0))",
+                  "                        && (!hasMinPrice || price >= Number(minPrice))",
+                  "                        && (!hasMaxPrice || price <= Number(maxPrice));",
+                  "                });",
+                  "            return sort === \"price_asc\" ? Math.min.apply(null, prices) : Math.max.apply(null, prices);",
+                  "        };",
+                  "        for (let index = 1; index < body.data.length; index += 1) {",
+                  "            const previous = eventPrice(body.data[index - 1]);",
+                  "            const current = eventPrice(body.data[index]);",
+                  "            if (sort === \"price_asc\") pm.expect(previous).to.be.at.most(current);",
+                  "            else pm.expect(previous).to.be.at.least(current);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "if (body.data.length > 0) {",
+                  "    pm.collectionVariables.set(\"eventId\", body.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "item": [
+            {
+              "name": "List Published Events (Default Date Sort)",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/events?sort=date",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "sort",
+                      "value": "date"
+                    }
+                  ]
+                },
+                "description": "Public request. Omits page and limit to verify their defaults (1 and 10)."
+              },
+              "response": []
+            },
+            {
+              "name": "Combined Search and Filters",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/events?search={{discoverySearch}}&category={{discoveryCategory}}&from={{discoveryFrom}}&to={{discoveryTo}}&minPrice={{discoveryMinPrice}}&maxPrice={{discoveryMaxPrice}}&type=free&sort=price_asc&page=2&limit=5",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "{{discoverySearch}}"
+                    },
+                    {
+                      "key": "category",
+                      "value": "{{discoveryCategory}}"
+                    },
+                    {
+                      "key": "from",
+                      "value": "{{discoveryFrom}}"
+                    },
+                    {
+                      "key": "to",
+                      "value": "{{discoveryTo}}"
+                    },
+                    {
+                      "key": "minPrice",
+                      "value": "{{discoveryMinPrice}}"
+                    },
+                    {
+                      "key": "maxPrice",
+                      "value": "{{discoveryMaxPrice}}"
+                    },
+                    {
+                      "key": "type",
+                      "value": "free"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "price_asc"
+                    },
+                    {
+                      "key": "page",
+                      "value": "2"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "5"
+                    }
+                  ]
+                },
+                "description": "Combines keyword, category slug, inclusive date range, price range, free tier, price sorting, and pagination."
+              },
+              "response": []
+            },
+            {
+              "name": "Filter Paid Events",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/events?type=paid&sort=date&page=1&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "type",
+                      "value": "paid"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "date"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Sort by Highest Ticket Price",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/events?sort=price_desc&page=1&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "sort",
+                      "value": "price_desc"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Sort by Popularity",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/events?sort=popular&page=1&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "sort",
+                      "value": "popular"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Invalid Query Returns 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"invalid query returns HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"validation error has a readable structured response\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(false);",
+                  "    pm.expect(body.statusCode).to.eql(400);",
+                  "    pm.expect(body.errorSources).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events?limit=not-a-number",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "not-a-number"
+                }
+              ]
+            },
+            "description": "This should fail Zod validation before any database query is executed."
           },
           "response": []
         }
