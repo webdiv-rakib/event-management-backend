@@ -1,4 +1,5 @@
 import { Prisma } from "../../../generated/prisma/client";
+import { TicketStatus } from "../../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../errors/AppError";
 import type { IAuthUser } from "../auth/auth.interface";
@@ -202,7 +203,7 @@ async function calculateCheckInRate(eventId: string) {
   // Collect all ticket IDs that have been checked in
   const checkedInTicketIds = new Set<string>();
   for (const log of checkInLogs) {
-    if (log.ticketId) {
+    if (log.ticketId && log.result === "SUCCESS") {
       checkedInTicketIds.add(String(log.ticketId));
     }
   }
@@ -479,8 +480,18 @@ export const analyticsService = {
   ) => {
     await getEventOrganizer(eventId, authUser);
 
-    const { page = 1, limit = 20, search, ticketTypeId, ticketStatus, checkInStatus, sortBy = "createdAt", sortOrder = "desc" } = query;
-    const { skip, limit: pageLimit } = parsePagination({ page, limit });
+    const { limit = 20, search, ticketTypeId, ticketStatus } = query;
+    const { page, skip, limit: pageLimit } = parsePagination({
+      page: query.page ?? 1,
+      limit,
+    });
+    const sortOrder = query.sortOrder === "asc" ? "asc" : "desc";
+    const sortFields: Record<string, Prisma.TicketOrderByWithRelationInput> = {
+      createdAt: { createdAt: sortOrder },
+      name: { owner: { name: sortOrder } },
+      email: { owner: { email: sortOrder } },
+      ticketType: { ticketType: { name: sortOrder } },
+    };
 
     // Build where conditions for tickets
     const where: Prisma.TicketWhereInput = { eventId };
@@ -492,7 +503,10 @@ export const analyticsService = {
 
     // Filter by ticket status
     if (ticketStatus) {
-      where.status = ticketStatus as any;
+      if (!Object.hasOwn(TicketStatus, ticketStatus)) {
+        throw new AppError(400, "Invalid ticket status");
+      }
+      where.status = ticketStatus as TicketStatus;
     }
 
     // Search by name or email (via booking/attendee)
@@ -536,7 +550,7 @@ export const analyticsService = {
             },
           },
         },
-        orderBy: { [sortBy]: sortOrder },
+        orderBy: sortFields[query.sortBy ?? "createdAt"] ?? sortFields.createdAt,
       }),
       prisma.ticket.count({ where }),
     ]);
