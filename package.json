@@ -20,6 +20,7 @@
 		"build": "prisma generate && tsc",
 		"postinstall": "prisma generate",
 		"start": "tsx src/server.ts",
+		"seed:demo": "tsx src/app/utils/seed.ts",
 		"test": "tsx --test tests/**/*.test.ts",
 		"typecheck": "tsc --noEmit",
 		"prisma:generate": "prisma generate",

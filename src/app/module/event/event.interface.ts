@@ -42,3 +42,16 @@ export interface MyEventsQuery {
 	sortBy: "title" | "startAt" | "createdAt" | "updatedAt";
 	sortOrder: "asc" | "desc";
 }
+
+export interface PublicEventsQuery {
+	search?: string;
+	category?: string;
+	from?: string;
+	to?: string;
+	minPrice?: number;
+	maxPrice?: number;
+	type?: "free" | "paid";
+	sort: "date" | "price_asc" | "price_desc" | "popular";
+	page: number;
+	limit: number;
+}

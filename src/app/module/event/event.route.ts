@@ -12,6 +12,12 @@ import { EventValidation } from "./event.validation";
 const router = Router();
 const MANAGING_ROLES = [Role.ORGANIZER, Role.ADMIN, Role.SUPER_ADMIN];
 
+router.get(
+	"/",
+	validateQuery(EventValidation.PublicEventsQueryZodSchema),
+	EventController.getPublicEvents,
+);
+
 router.post(
 	"/",
 	verifyToken(),

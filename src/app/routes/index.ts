@@ -1,8 +1,12 @@
 import { Router } from "express";
+import { AdminRoutes } from "../module/admin/admin.route";
 import { AuthRoutes } from "../module/auth/auth.route";
+import { BookingRoutes } from "../module/booking/booking.route";
 import { EventRoutes } from "../module/event/event.route";
+import { PaymentRoutes } from "../module/payment/payment.route";
+import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
+import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
 import { UserRoutes } from "../module/user/user.route";
-import path from "node:path";
 import { RefundRoutes } from "../module/refund/refund.route";
 
 const router = Router();
@@ -21,9 +25,36 @@ const moduleRoutes = [
 		route: EventRoutes,
 	},
 	{
+		path: "/ticket-type",
+		route: TicketTypeRoutes,
+	},
+	{
+		// Alias used by the QR tickets branch.
+		path: "/ticket-types",
+		route: TicketTypeRoutes,
+	},
+	{
+		path: "/bookings",
+		route: BookingRoutes,
+	},
+	{
+		path: "/promo-codes",
+		route: PromoCodeRoutes,
+	},
+	{
+		path: "/payments",
+		route: PaymentRoutes,
+	},
+	{
+		path: "/admin",
+		route: AdminRoutes,
+	},
+	{
 		path: "/refunds",
-		route: RefundRoutes
-	}
+		route: RefundRoutes,
+	},
+	// Register new modules here:
+	// { path: "/examples", route: ExampleRoutes },
 ];
 
 for (const route of moduleRoutes) {
