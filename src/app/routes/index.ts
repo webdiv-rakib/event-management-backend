@@ -2,6 +2,7 @@ import { Router } from "express";
 import { AdminRoutes } from "../module/admin/admin.route";
 import { AuthRoutes } from "../module/auth/auth.route";
 import { BookingRoutes } from "../module/booking/booking.route";
+import { checkinRoutes } from "../module/checkin/checkin.route";
 import { EventRoutes } from "../module/event/event.route";
 import { PaymentRoutes } from "../module/payment/payment.route";
 import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
@@ -57,6 +58,10 @@ const moduleRoutes = [
 	{
 		path: "/tickets",
 		route: ticketRoutes,
+	},
+	{
+		path: "/checkin",
+		route: checkinRoutes,
 	},
 	// Register new modules here:
 	// { path: "/examples", route: ExampleRoutes },

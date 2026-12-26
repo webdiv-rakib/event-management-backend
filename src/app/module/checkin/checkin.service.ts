@@ -1,0 +1,264 @@
+import { createHash } from "node:crypto";
+import { ticketUtils } from "../ticket/ticket.utils";
+import httpStatus from "http-status";
+import type { Prisma } from "../../../generated/prisma/client";
+import { type CheckInResult, Role } from "../../../generated/prisma/enums";
+import { AppError } from "../../errors/AppError";
+import { prisma } from "../../lib/prisma";
+import type { IVerifyCheckIn } from "./checkin.interface";
+
+// Only admins, the event's organizer or its active staff can scan tickets.
+const authorizeScanner = async (
+  eventId: string,
+  userId: string,
+  role: Role,
+): Promise<string | undefined> => {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { organizerId: true },
+  });
+
+  if (!event) {
+    throw new AppError(httpStatus.NOT_FOUND, "Event not found");
+  }
+
+  if (
+    role === Role.ADMIN ||
+    role === Role.SUPER_ADMIN ||
+    event.organizerId === userId
+  ) {
+    return undefined;
+  }
+
+  const assignment = await prisma.eventStaffAssignment.findFirst({
+    where: { eventId, staffId: userId, status: "ACTIVE" },
+    select: { id: true },
+  });
+
+  if (!assignment) {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      "You are not assigned to check in tickets for this event",
+    );
+  }
+
+  return assignment.id;
+};
+
+const verifyAndCheckInTicket = async ({
+  qrToken,
+  eventId,
+  checkedInById,
+  assignmentId,
+}: IVerifyCheckIn) => {
+  // 1. Generate scanned QR hash
+  const scannedCodeHash = createHash("sha256").update(qrToken).digest("hex");
+
+  // Helper: Save scan history
+  const createScanLog = async (
+    tx: Prisma.TransactionClient,
+    result: CheckInResult,
+    ticketId: string | null = null,
+    note?: string,
+  ) => {
+    return tx.checkInLog.create({
+      data: {
+        eventId,
+        ticketId,
+        checkedInById,
+        assignmentId,
+        scannedCodeHash,
+        result,
+        note,
+      },
+    });
+  };
+
+  // 2. Verify QR signature
+  const payload = ticketUtils.verifyQrToken(qrToken);
+
+  if (!payload) {
+    await prisma.checkInLog.create({
+      data: {
+        eventId,
+        checkedInById,
+        assignmentId,
+        scannedCodeHash,
+        result: "INVALID",
+        note: "Invalid or tampered QR token",
+      },
+    });
+
+    return {
+      status: "INVALID",
+      message: "Invalid or fake QR code",
+    };
+  }
+
+  // 3. Find ticket using token hash
+  const ticket = await prisma.ticket.findUnique({
+    where: {
+      qrTokenHash: scannedCodeHash,
+    },
+  });
+
+  if (!ticket || ticket.id !== payload.ticketId) {
+    await prisma.checkInLog.create({
+      data: {
+        eventId,
+        checkedInById,
+        assignmentId,
+        scannedCodeHash,
+        result: "INVALID",
+        note: "Ticket not found",
+      },
+    });
+
+    return {
+      status: "INVALID",
+      message: "Ticket not found",
+    };
+  }
+
+  // 4. Check event mismatch
+  if (ticket.eventId !== eventId || payload.eventId !== eventId) {
+    await prisma.checkInLog.create({
+      data: {
+        eventId,
+        ticketId: ticket.id,
+        checkedInById,
+        assignmentId,
+        scannedCodeHash,
+        result: "WRONG_EVENT",
+        note: "Ticket belongs to another event",
+      },
+    });
+
+    return {
+      status: "WRONG_EVENT",
+      message: "This ticket belongs to another event",
+    };
+  }
+
+  // 5. Check cancelled ticket
+  if (ticket.status === "CANCELLED") {
+    await prisma.checkInLog.create({
+      data: {
+        eventId,
+        ticketId: ticket.id,
+        checkedInById,
+        assignmentId,
+        scannedCodeHash,
+        result: "CANCELLED",
+        note: "Ticket has been cancelled",
+      },
+    });
+
+    return {
+      status: "CANCELLED",
+      message: "This ticket has been cancelled",
+    };
+  }
+
+  // 6. Atomic check-in + log
+  return prisma.$transaction(async (tx) => {
+    const updateResult = await tx.ticket.updateMany({
+      where: {
+        id: ticket.id,
+        eventId,
+        status: "VALID",
+      },
+      data: {
+        status: "USED",
+        usedAt: new Date(),
+      },
+    });
+
+    // 7. First successful scan
+    if (updateResult.count === 1) {
+      const updatedTicket = await tx.ticket.findUnique({
+        where: { id: ticket.id },
+      });
+
+      await createScanLog(
+        tx,
+        "SUCCESS",
+        ticket.id,
+        "Ticket successfully checked in",
+      );
+
+      return {
+        status: "VALID",
+        message: "Check-in successful. Entry allowed.",
+        checkedInAt: updatedTicket?.usedAt,
+        ticketNumber: ticket.ticketNumber,
+      };
+    }
+
+    // 8. Another gate already scanned this ticket
+    const latestTicket = await tx.ticket.findUnique({
+      where: { id: ticket.id },
+    });
+
+    if (latestTicket?.status === "USED") {
+      await createScanLog(
+        tx,
+        "ALREADY_USED",
+        ticket.id,
+        "Ticket has already been checked in",
+      );
+
+      return {
+        status: "ALREADY_USED",
+        message: "This ticket has already been used",
+        checkedInAt: latestTicket.usedAt,
+        ticketNumber: ticket.ticketNumber,
+      };
+    }
+
+    if (latestTicket?.status === "CANCELLED") {
+      await createScanLog(
+        tx,
+        "CANCELLED",
+        ticket.id,
+        "Ticket has been cancelled",
+      );
+
+      return {
+        status: "CANCELLED",
+        message: "This ticket has been cancelled",
+      };
+    }
+
+    if (latestTicket?.status === "REFUNDED") {
+      await createScanLog(
+        tx,
+        "REFUNDED",
+        ticket.id,
+        "Ticket has been refunded",
+      );
+
+      return {
+        status: "REFUNDED",
+        message: "This ticket has been refunded",
+      };
+    }
+
+    await createScanLog(
+      tx,
+      "INVALID",
+      ticket.id,
+      "Ticket is not valid for check-in",
+    );
+
+    return {
+      status: "INVALID",
+      message: "Ticket cannot be checked in",
+    };
+  });
+};
+
+export const checkinService = {
+  authorizeScanner,
+  verifyAndCheckInTicket,
+};
