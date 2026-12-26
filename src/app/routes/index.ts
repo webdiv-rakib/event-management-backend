@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { AuthRoutes } from "../module/auth/auth.route";
+import { AdminRoutes } from "../module/admin/admin.route";
 import { EventRoutes } from "../module/event/event.route";
 import { UserRoutes } from "../module/user/user.route";
 import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
@@ -20,9 +21,15 @@ const moduleRoutes = [
 		route: EventRoutes,
 	},
 	{
+		path: "/admin",
+		route: AdminRoutes,
+	},
+	{
 		path: "/ticket-type",
-		route: TicketTypeRoutes
-	}
+		route: TicketTypeRoutes,
+	},
+	// Register new modules here:
+	// { path: "/examples", route: ExampleRoutes },
 ];
 
 for (const route of moduleRoutes) {

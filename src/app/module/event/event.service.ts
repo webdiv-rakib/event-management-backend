@@ -9,6 +9,7 @@ import {
 	Role,
 	TicketStatus,
 	TicketTypeStatus,
+	UserStatus,
 } from "../../../generated/prisma/enums";
 import { AppError } from "../../errors/AppError";
 import type { IAuthUser } from "../auth/auth.interface";
@@ -94,6 +95,15 @@ const buildPublicEventFilters = (query: PublicEventsQuery) => {
 		{ visibility: "PUBLIC" },
 		{ startAt: { gte: now } },
 		{ category: { is: { isActive: true } } },
+		{
+			organizer: {
+				is: {
+					role: Role.ORGANIZER,
+					status: UserStatus.ACTIVE,
+					deletedAt: null,
+				},
+			},
+		},
 		{
 			OR: [
 				{ organizationId: null },
@@ -301,16 +311,37 @@ const assertCanManageEvent = (
 	}
 };
 
+const assertOrganizerActive = async (authUser: IAuthUser) => {
+	if (authUser.role !== Role.ORGANIZER) return;
+	const organizer = await prisma.user.findUnique({
+		where: { id: authUser.userId },
+		select: { status: true, deletedAt: true },
+	});
+	if (!organizer || organizer.deletedAt || organizer.status !== UserStatus.ACTIVE) {
+		throw new AppError(
+			httpStatus.FORBIDDEN,
+			"Blocked or inactive organizers cannot manage events",
+		);
+	}
+};
+
 const createEvent = async (
 	authUser: IAuthUser,
 	payload: CreateEventPayload,
 ) => {
+	await assertOrganizerActive(authUser);
 	await assertCategoryActive(payload.categoryId);
 	if (payload.organizationId) {
 		await assertOrganizationManagement(payload.organizationId, authUser);
 	}
 
 	const slug = await createUniqueSlug(payload.title);
+	const requestedStatus = payload.status;
+	const eventStatus =
+		authUser.role === Role.ORGANIZER &&
+		requestedStatus === EventStatus.PUBLISHED
+			? EventStatus.PENDING_APPROVAL
+			: requestedStatus;
 	const event = await prisma.event.create({
 		data: {
 			title: payload.title,
@@ -332,8 +363,8 @@ const createEvent = async (
 			timezone: payload.timezone,
 			bannerUrl: payload.bannerUrl,
 			capacity: payload.capacity,
-			status: payload.status,
-			publishedAt: payload.status === EventStatus.PUBLISHED ? new Date() : null,
+			status: eventStatus,
+			publishedAt: null,
 		},
 		select: publicEventSelect,
 	});
@@ -345,6 +376,7 @@ const updateEvent = async (
 	authUser: IAuthUser,
 	payload: UpdateEventPayload,
 ) => {
+	await assertOrganizerActive(authUser);
 	const existing = await prisma.event.findUnique({
 		where: { id },
 		select: {
@@ -394,6 +426,12 @@ const updateEvent = async (
 	}
 
 	if (payload.status) {
+		if (existing.status === EventStatus.REJECTED) {
+			throw new AppError(
+				httpStatus.CONFLICT,
+				"Rejected events cannot change status",
+			);
+		}
 		if (existing.status === EventStatus.CANCELLED) {
 			throw new AppError(
 				httpStatus.CONFLICT,
@@ -408,6 +446,17 @@ const updateEvent = async (
 				httpStatus.CONFLICT,
 				"Published events can only be cancelled",
 			);
+		}
+		if (payload.status === EventStatus.PUBLISHED) {
+			if (
+				existing.status !== EventStatus.APPROVED &&
+				existing.status !== EventStatus.PUBLISHED
+			) {
+				throw new AppError(
+					httpStatus.CONFLICT,
+					"Event must be approved before it can be published",
+				);
+			}
 		}
 	}
 
@@ -665,6 +714,24 @@ const getPublicEvent = async (id: string) => {
 			id,
 			status: EventStatus.PUBLISHED,
 			visibility: "PUBLIC",
+			organizer: {
+				is: {
+					role: Role.ORGANIZER,
+					status: UserStatus.ACTIVE,
+					deletedAt: null,
+				},
+			},
+			OR: [
+				{ organizationId: null },
+				{
+					organization: {
+						is: {
+							status: OrganizationStatus.ACTIVE,
+							deletedAt: null,
+						},
+					},
+				},
+			],
 		},
 		select: publicEventSelect,
 	});

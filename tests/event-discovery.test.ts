@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EventFormat } from "../src/generated/prisma/enums";
+import { AdminValidation } from "../src/app/module/admin/admin.validation";
 import {
 	EventValidation,
 	getEventLocationError,
@@ -70,5 +71,58 @@ describe("public event query validation", () => {
 				false,
 			);
 		}
+	});
+});
+
+describe("admin moderation validation", () => {
+	it("applies organizer list defaults and validates pagination", () => {
+		const result =
+			AdminValidation.OrganizerListQueryZodSchema.parse({});
+		assert.equal(result.page, 1);
+		assert.equal(result.limit, 10);
+		assert.equal(result.sort, "createdAt_desc");
+
+		assert.equal(
+			AdminValidation.OrganizerListQueryZodSchema.safeParse({
+				page: "0",
+				limit: "101",
+			}).success,
+			false,
+		);
+	});
+
+	it("validates organizer and event UUID parameters", () => {
+		const id = "0194a7dc-4b6e-7c5e-8f6a-123456789abc";
+		assert.equal(
+			AdminValidation.OrganizerIdParamsZodSchema.safeParse({ id }).success,
+			true,
+		);
+		assert.equal(
+			AdminValidation.EventIdParamsZodSchema.safeParse({ id: "invalid" })
+				.success,
+			false,
+		);
+	});
+
+	it("trims and validates event rejection reasons", () => {
+		assert.equal(
+			AdminValidation.EventRejectZodSchema.parse({}).reason,
+			undefined,
+		);
+		assert.equal(
+			AdminValidation.EventRejectZodSchema.parse({
+				reason: "  Guidelines violated  ",
+			}).reason,
+			"Guidelines violated",
+		);
+		assert.equal(
+			AdminValidation.EventRejectZodSchema.safeParse({ reason: " " }).success,
+			false,
+		);
+		assert.equal(
+			AdminValidation.EventRejectZodSchema.safeParse({ reason: "x".repeat(1001) })
+				.success,
+			false,
+		);
 	});
 });
