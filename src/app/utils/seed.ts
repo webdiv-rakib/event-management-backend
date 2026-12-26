@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import bcrypt from "bcryptjs";
 import {
 	AuthProvider,
@@ -209,8 +210,14 @@ export const seedDemoPromoCode = async (event: {
 	organizationId: string | null;
 	startAt: Date;
 }) => {
+	if (!event.organizationId) {
+		throw new Error(
+			"Cannot seed promo code: Demo event must belong to an organization.",
+		);
+	}
+
 	const data = {
-		organizationId: event.organizationId!,
+		organizationId: event.organizationId,
 		eventId: event.id,
 		status: "ACTIVE" as const,
 		startsAt: new Date(),
@@ -270,9 +277,12 @@ export const seedDemoEvent = async (organization: {
 			organizerId: organization.ownerId,
 			organizationId: organization.id,
 			categoryId: category.id,
+			startAt,
+			endAt,
 			status: EventStatus.PUBLISHED,
 			visibility: EventVisibility.PUBLIC,
 			publishedAt: new Date(),
+			capacity: 200,
 		},
 		create: {
 			organizerId: organization.ownerId,
@@ -366,18 +376,24 @@ const runSeed = async () => {
 	await seedEventCategories();
 	const organization = await seedDemoOrganization();
 	const event = await seedDemoEvent(organization);
-	const [regular] = await seedDemoTicketTypes(event);
+	await seedDemoTicketTypes(event);
 	await seedDemoPromoCode(event);
-	await seedDemoBooking(event.id, regular!.id);
 
 	console.log("All seed operations completed successfully.");
 };
 
-runSeed()
-	.catch((error) => {
-		console.error("Seed failed:", error);
-		process.exitCode = 1;
-	})
-	.finally(async () => {
-		await prisma.$disconnect();
-	});
+// server.ts imports this file, so run the demo seed only through "npm run seed:demo".
+const isDirectRun =
+	Boolean(process.argv[1]) &&
+	import.meta.url === pathToFileURL(process.argv[1] as string).href;
+
+if (isDirectRun) {
+	runSeed()
+		.catch((error) => {
+			console.error("Seed failed:", error);
+			process.exitCode = 1;
+		})
+		.finally(async () => {
+			await prisma.$disconnect();
+		});
+}

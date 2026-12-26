@@ -4,12 +4,14 @@ import { prisma } from "../../lib/prisma";
 import config from "../../config";
 import { AppError } from "../../errors/AppError";
 import { emitInventoryUpdate } from "../booking/booking.service";
+import { emitInventoryUpdate } from "../booking/booking.service";
 import type { IInitiatePaymentPayload } from "./payment.interface";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type {
 	ISSLCOMMERZCallbackPayload,
 	ISSLCOMMERZValidationResponse,
 } from "./payment.interface";
+import httpStatus from "http-status";
 
 const getGatewayBaseUrl = () =>
 	config.sslcommerz_is_live
@@ -30,220 +32,245 @@ const initiatePayment = async (
 	attendeeId: string,
 	payload: IInitiatePaymentPayload,
 ) => {
-	if (!config.sslcommerz_store_id || !config.sslcommerz_store_password) {
-		throw new AppError(500, "SSLCommerz credentials are not configured");
-	}
+    if (!config.sslcommerz_store_id || !config.sslcommerz_store_password) {
+        throw new AppError(
+            500,
+            "SSLCommerz credentials are not configured",
+        );
+    }
 
-	const booking = await prisma.booking.findFirst({
-		where: {
-			id: payload.bookingId,
-			attendeeId,
-		},
-		include: {
-			attendee: true,
-			event: true,
-			items: true,
-			payments: {
-				where: {
-					status: {
-						in: ["INITIATED", "PENDING", "SUCCEEDED"],
-					},
-				},
-				orderBy: {
-					createdAt: "desc",
-				},
-				take: 1,
-			},
-		},
-	});
+    const booking = await prisma.booking.findFirst({
+        where: {
+            id: payload.bookingId,
+            attendeeId,
+        },
+        include: {
+            attendee: true,
+            event: true,
+            items: true,
+            payments: {
+                where: {
+                    status: {
+                        in: ["INITIATED", "PENDING", "SUCCEEDED"],
+                    },
+                },
+                orderBy: {
+                    createdAt: "desc",
+                },
+                take: 1,
+            },
+        },
+    });
 
-	if (!booking) {
-		throw new AppError(404, "Booking not found");
-	}
+    if (!booking) {
+        throw new AppError(404, "Booking not found");
+    }
 
-	if (booking.status !== "PENDING") {
-		throw new AppError(400, "Only pending bookings can be paid");
-	}
+    
+const existingSuccessfulPayment = booking.payments.find(
+    (payment) => payment.status === "SUCCEEDED",
+);
 
-	if (!booking.reservedUntil || booking.reservedUntil <= new Date()) {
-		throw new AppError(
-			400,
-			"Booking reservation has expired. Please create a new booking.",
-		);
-	}
+if (existingSuccessfulPayment) {
+    throw new AppError(
+        httpStatus.CONFLICT,
+        "This booking has already been paid",
+    );
+}
 
-	if (booking.totalAmount.lessThan(10)) {
-		throw new AppError(400, "Minimum SSLCommerz payment amount is 10 BDT");
-	}
+if (booking.status !== "PENDING") {
+    throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "Only pending bookings can be paid",
+    );
+}
 
-	if (booking.totalAmount.greaterThan(500000)) {
-		throw new AppError(400, "Maximum SSLCommerz payment amount is 500000 BDT");
-	}
 
-	const existingPayment = booking.payments[0];
+    if (!booking.reservedUntil || booking.reservedUntil <= new Date()) {
+        throw new AppError(
+            400,
+            "Booking reservation has expired. Please create a new booking.",
+        );
+    }
 
-	if (existingPayment?.status === "SUCCEEDED") {
-		throw new AppError(409, "This booking has already been paid");
-	}
+    if (booking.totalAmount.lessThan(10)) {
+        throw new AppError(
+            400,
+            "Minimum SSLCommerz payment amount is 10 BDT",
+        );
+    }
 
-	if (
-		existingPayment?.status === "INITIATED" ||
-		existingPayment?.status === "PENDING"
-	) {
-		if (existingPayment.checkoutUrl) {
-			return {
-				paymentId: existingPayment.id,
-				transactionId: existingPayment.transactionId,
-				checkoutUrl: existingPayment.checkoutUrl,
-				amount: existingPayment.amount,
-				currency: existingPayment.currency,
-				reused: true,
-			};
-		}
-	}
+    if (booking.totalAmount.greaterThan(500000)) {
+        throw new AppError(
+            400,
+            "Maximum SSLCommerz payment amount is 500000 BDT",
+        );
+    }
 
-	const transactionId = generateTransactionId();
-	const amount = booking.totalAmount.toFixed(2);
-	const callbackUrls = getCallbackUrls();
+    const existingPayment = booking.payments[0];
 
-	const payment = await prisma.payment.create({
-		data: {
-			bookingId: booking.id,
-			provider: "SSLCOMMERZ",
-			status: "INITIATED",
-			amount: booking.totalAmount,
-			currency: booking.currency,
-			transactionId,
-		},
-	});
+    if (existingPayment?.status === "SUCCEEDED") {
+        throw new AppError(409, "This booking has already been paid");
+    }
 
-	const formData = new URLSearchParams();
+    if (
+        existingPayment?.status === "INITIATED" ||
+        existingPayment?.status === "PENDING"
+    ) {
+        if (existingPayment.checkoutUrl) {
+            return {
+                paymentId: existingPayment.id,
+                transactionId: existingPayment.transactionId,
+                checkoutUrl: existingPayment.checkoutUrl,
+                amount: existingPayment.amount,
+                currency: existingPayment.currency,
+                reused: true,
+            };
+        }
+    }
 
-	const sessionPayload: Record<string, string> = {
-		store_id: config.sslcommerz_store_id,
-		store_passwd: config.sslcommerz_store_password,
-		total_amount: amount,
-		currency: booking.currency,
-		tran_id: transactionId,
+    const transactionId = generateTransactionId();
+    const amount = booking.totalAmount.toFixed(2);
+    const callbackUrls = getCallbackUrls();
 
-		success_url: callbackUrls.success,
-		fail_url: callbackUrls.fail,
-		cancel_url: callbackUrls.cancel,
-		ipn_url: callbackUrls.ipn,
+    const payment = await prisma.payment.create({
+        data: {
+            bookingId: booking.id,
+            provider: "SSLCOMMERZ",
+            status: "INITIATED",
+            amount: booking.totalAmount,
+            currency: booking.currency,
+            transactionId,
+        },
+    });
 
-		cus_name: booking.attendee.name,
-		cus_email: booking.attendee.email,
-		cus_phone: booking.attendee.phone || "01700000000",
+    const formData = new URLSearchParams();
 
-		cus_add1: booking.event.address || "Not provided",
-		cus_city: booking.event.city || "Dhaka",
-		cus_country: booking.event.country || "Bangladesh",
+    const sessionPayload: Record<string, string> = {
+        store_id: config.sslcommerz_store_id,
+        store_passwd: config.sslcommerz_store_password,
+        total_amount: amount,
+        currency: booking.currency,
+        tran_id: transactionId,
 
-		shipping_method: "NO",
-		product_name: booking.event.title,
-		product_category: "Event Ticket",
-		product_profile: "general",
+        success_url: callbackUrls.success,
+        fail_url: callbackUrls.fail,
+        cancel_url: callbackUrls.cancel,
+        ipn_url: callbackUrls.ipn,
 
-		num_of_item: String(
-			booking.items.reduce((total, item) => total + item.quantity, 0),
-		),
+        cus_name: booking.attendee.name,
+        cus_email: booking.attendee.email,
+        cus_phone: booking.attendee.phone || "01700000000",
 
-		emi_option: "0",
-	};
+        cus_add1: booking.event.address || "Not provided",
+        cus_city: booking.event.city || "Dhaka",
+        cus_country: booking.event.country || "Bangladesh",
 
-	for (const [key, value] of Object.entries(sessionPayload)) {
-		formData.append(key, value);
-	}
+        shipping_method: "NO",
+        product_name: booking.event.title,
+        product_category: "Event Ticket",
+        product_profile: "general",
 
-	try {
-		const response = await fetch(
-			`${getGatewayBaseUrl()}/gwprocess/v4/api.php`,
-			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/x-www-form-urlencoded",
-				},
-				body: formData.toString(),
-				signal: AbortSignal.timeout(20000),
-			},
-		);
+        num_of_item: String(
+            booking.items.reduce((total, item) => total + item.quantity, 0),
+        ),
 
-		if (!response.ok) {
-			throw new Error(
-				`SSLCommerz session API returned HTTP ${response.status}`,
-			);
-		}
+        emi_option: "0",
+    };
 
-		const gatewayResponse = (await response.json()) as {
-			status?: string;
-			failedreason?: string;
-			sessionkey?: string;
-			GatewayPageURL?: string;
-			redirectGatewayURL?: string;
-		};
+    for (const [key, value] of Object.entries(sessionPayload)) {
+        formData.append(key, value);
+    }
 
-		const checkoutUrl = gatewayResponse.GatewayPageURL;
+    try {
+        const response = await fetch(
+            `${getGatewayBaseUrl()}/gwprocess/v4/api.php`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+                body: formData.toString(),
+                signal: AbortSignal.timeout(20000),
+            },
+        );
 
-		if (
-			gatewayResponse.status !== "SUCCESS" ||
-			!checkoutUrl ||
-			!gatewayResponse.sessionkey
-		) {
-			throw new Error(
-				gatewayResponse.failedreason ||
-					"Could not create SSLCommerz payment session",
-			);
-		}
+        if (!response.ok) {
+            throw new Error(
+                `SSLCommerz session API returned HTTP ${response.status}`,
+            );
+        }
 
-		const updatedPayment = await prisma.payment.update({
-			where: {
-				id: payment.id,
-			},
-			data: {
-				status: "PENDING",
-				gatewaySessionId: gatewayResponse.sessionkey,
-				checkoutUrl,
-				gatewayResponse: {
-					status: gatewayResponse.status,
-					sessionkey: gatewayResponse.sessionkey,
-					hasCheckoutUrl: true,
-				},
-			},
-		});
+        const gatewayResponse = await response.json() as {
+            status?: string;
+            failedreason?: string;
+            sessionkey?: string;
+            GatewayPageURL?: string;
+            redirectGatewayURL?: string;
+        };
 
-		return {
-			paymentId: updatedPayment.id,
-			transactionId: updatedPayment.transactionId,
-			checkoutUrl: updatedPayment.checkoutUrl,
-			amount: updatedPayment.amount,
-			currency: updatedPayment.currency,
-			reused: false,
-		};
-	} catch (error) {
-		await prisma.payment.update({
-			where: {
-				id: payment.id,
-			},
-			data: {
-				status: "FAILED",
-				failedAt: new Date(),
-				gatewayResponse: {
-					error: "Payment session initialization failed",
-				},
-			},
-		});
+        const checkoutUrl = gatewayResponse.GatewayPageURL;
 
-		if (error instanceof AppError) {
-			throw error;
-		}
+        if (
+            gatewayResponse.status !== "SUCCESS" ||
+            !checkoutUrl ||
+            !gatewayResponse.sessionkey
+        ) {
+            throw new Error(
+                gatewayResponse.failedreason ||
+                "Could not create SSLCommerz payment session",
+            );
+        }
 
-		throw new AppError(
-			502,
-			error instanceof Error
-				? error.message
-				: "SSLCommerz payment initialization failed",
-		);
-	}
+        const updatedPayment = await prisma.payment.update({
+            where: {
+                id: payment.id,
+            },
+            data: {
+                status: "PENDING",
+                gatewaySessionId: gatewayResponse.sessionkey,
+                checkoutUrl,
+                gatewayResponse: {
+                    status: gatewayResponse.status,
+                    sessionkey: gatewayResponse.sessionkey,
+                    hasCheckoutUrl: true,
+                },
+            },
+        });
+
+        return {
+            paymentId: updatedPayment.id,
+            transactionId: updatedPayment.transactionId,
+            checkoutUrl: updatedPayment.checkoutUrl,
+            amount: updatedPayment.amount,
+            currency: updatedPayment.currency,
+            reused: false,
+        };
+    } catch (error) {
+        await prisma.payment.update({
+            where: {
+                id: payment.id,
+            },
+            data: {
+                status: "FAILED",
+                failedAt: new Date(),
+                gatewayResponse: {
+                    error: "Payment session initialization failed",
+                },
+            },
+        });
+
+        if (error instanceof AppError) {
+            throw error;
+        }
+
+        throw new AppError(
+            502,
+            error instanceof Error
+                ? error.message
+                : "SSLCommerz payment initialization failed",
+        );
+    }
 };
 
 const verifyGatewaySignature = (payload: Record<string, unknown>) => {
@@ -345,189 +372,212 @@ const getSafeGatewayPayload = (payload: Record<string, unknown>) => {
 	);
 };
 
-const processGatewayCallback = async (payload: ISSLCOMMERZCallbackPayload) => {
-	const rawPayload = payload as Record<string, unknown>;
 
-	if (!verifyGatewaySignature(rawPayload)) {
-		throw new AppError(400, "Invalid SSLCommerz callback signature");
-	}
+const processGatewayCallback = async (
+    payload: ISSLCOMMERZCallbackPayload,
+) => {
+    const rawPayload = payload as Record<string, unknown>;
 
-	const transactionId = payload.tran_id;
-	const incomingStatus = String(payload.status || "").toUpperCase();
+    if (!verifyGatewaySignature(rawPayload)) {
+        throw new AppError(400, "Invalid SSLCommerz callback signature");
+    }
 
-	const payment = await prisma.payment.findFirst({
-		where: {
-			transactionId,
-			provider: "SSLCOMMERZ",
-		},
-		include: {
-			booking: {
-				include: {
-					items: true,
-				},
-			},
-		},
-	});
+    const transactionId = payload.tran_id;
+    const incomingStatus = String(payload.status || "").toUpperCase();
 
-	if (!payment) {
-		throw new AppError(404, "Payment transaction not found");
-	}
+    const payment = await prisma.payment.findFirst({
+        where: {
+            transactionId,
+            provider: "SSLCOMMERZ",
+        },
+        include: {
+            booking: {
+                include: {
+                    items: true,
+                },
+            },
+        },
+    });
 
-	const eventId = `${transactionId}:${payload.val_id || incomingStatus}`;
+    if (!payment) {
+        throw new AppError(404, "Payment transaction not found");
+    }
 
-	// Save a sanitized webhook event.
-	try {
-		await prisma.paymentWebhook.create({
-			data: {
-				provider: "SSLCOMMERZ",
-				providerEventId: eventId,
-				status: "PROCESSING",
-				payload: getSafeGatewayPayload(rawPayload),
-			},
-		});
-	} catch (error) {
-		if (
-			error instanceof Prisma.PrismaClientKnownRequestError &&
-			error.code === "P2002"
-		) {
-			return {
-				message: "Callback already processed",
-				duplicate: true,
-			};
-		}
+    const eventId = `${transactionId}:${payload.val_id || incomingStatus}`;
 
-		throw error;
-	}
+    // Save a sanitized webhook event.
+    try {
+        await prisma.paymentWebhook.create({
+            data: {
+                provider: "SSLCOMMERZ",
+                providerEventId: eventId,
+                status: "PROCESSING",
+                payload: getSafeGatewayPayload(rawPayload),
+            },
+        });
+    } catch (error) {
+        if (
+            !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+            error.code !== "P2002"
+        ) {
+            throw error;
+        }
 
-	try {
-		// Successful transactions must be validated server-to-server.
-		if (incomingStatus === "VALID" || incomingStatus === "VALIDATED") {
-			if (!payload.val_id) {
-				throw new AppError(400, "SSLCommerz validation ID is missing");
-			}
+        const retry = await prisma.paymentWebhook.updateMany({
+            where: {
+                provider: "SSLCOMMERZ",
+                providerEventId: eventId,
+                status: "FAILED",
+            },
+            data: { status: "PROCESSING" },
+        });
 
-			const validation = await validateGatewayTransaction(payload.val_id);
+        if (retry.count !== 1) {
+            return { message: "Callback already processed", duplicate: true };
+        }
+        // A previously failed callback was claimed again, so continue processing it.
+    }
 
-			const validStatus =
-				validation.status === "VALID" || validation.status === "VALIDATED";
+    try {
+        // Successful transactions must be validated server-to-server.
+        if (incomingStatus === "VALID" || incomingStatus === "VALIDATED") {
+            if (!payload.val_id) {
+                throw new AppError(400, "SSLCommerz validation ID is missing");
+            }
 
-			const validAmount =
-				typeof validation.amount === "string" &&
-				new Prisma.Decimal(validation.amount).equals(payment.amount);
+            const validation = await validateGatewayTransaction(payload.val_id);
 
-			const validCurrency =
-				validation.currency?.toUpperCase() === payment.currency;
+            const validStatus =
+                validation.status === "VALID" ||
+                validation.status === "VALIDATED";
 
-			const validTransaction = validation.tran_id === payment.transactionId;
+            const validAmount =
+                typeof validation.amount === "string" &&
+                new Prisma.Decimal(validation.amount).equals(payment.amount);
 
-			const validValidationId = validation.val_id === payload.val_id;
+            const validCurrency =
+                validation.currency?.toUpperCase() === payment.currency;
 
-			if (
-				!validStatus ||
-				!validAmount ||
-				!validCurrency ||
-				!validTransaction ||
-				!validValidationId
-			) {
-				throw new AppError(400, "SSLCommerz transaction validation failed");
-			}
+            const validTransaction =
+                validation.tran_id === payment.transactionId;
 
-			// Risky transactions must not automatically issue tickets.
-			if (validation.risk_level === "1") {
-				await prisma.paymentWebhook.update({
-					where: {
-						provider_providerEventId: {
-							provider: "SSLCOMMERZ",
-							providerEventId: eventId,
-						},
-					},
-					data: {
-						status: "PROCESSED",
-						processedAt: new Date(),
-					},
-				});
+            const validValidationId =
+                validation.val_id === payload.val_id;
 
-				return {
-					message: "Payment requires manual risk review",
-					duplicate: false,
-					requiresReview: true,
-				};
-			}
+            if (
+                !validStatus ||
+                !validAmount ||
+                !validCurrency ||
+                !validTransaction ||
+                !validValidationId
+            ) {
+                throw new AppError(
+                    400,
+                    "SSLCommerz transaction validation failed",
+                );
+            }
 
-			await prisma.$transaction(async (tx) => {
-				const currentPayment = await tx.payment.findUnique({
-					where: { id: payment.id },
-					include: {
-						booking: {
-							include: {
-								items: true,
-							},
-						},
-					},
-				});
+            // Risky transactions must not automatically issue tickets.
+            if (validation.risk_level === "1") {
+                await prisma.paymentWebhook.update({
+                    where: {
+                        provider_providerEventId: {
+                            provider: "SSLCOMMERZ",
+                            providerEventId: eventId,
+                        },
+                    },
+                    data: {
+                        status: "PROCESSED",
+                        processedAt: new Date(),
+                    },
+                });
 
-				if (!currentPayment) {
-					throw new AppError(404, "Payment not found");
-				}
+                return {
+                    message: "Payment requires manual risk review",
+                    duplicate: false,
+                    requiresReview: true,
+                };
+            }
 
-				if (currentPayment.status === "SUCCEEDED") {
-					return;
-				}
+            await prisma.$transaction(async (tx) => {
+                const currentPayment = await tx.payment.findUnique({
+                    where: { id: payment.id },
+                    include: {
+                        booking: {
+                            include: {
+                                items: true,
+                            },
+                        },
+                    },
+                });
 
-				if (
-					currentPayment.status === "FAILED" ||
-					currentPayment.status === "CANCELLED" ||
-					currentPayment.status === "REFUNDED"
-				) {
-					throw new AppError(409, "Payment is already in a final state");
-				}
+                if (!currentPayment) {
+                    throw new AppError(404, "Payment not found");
+                }
 
-				const now = new Date();
+                if (currentPayment.status === "SUCCEEDED") {
+                    return;
+                }
 
-				const bookingCanBeConfirmed =
-					currentPayment.booking.status === "PENDING" &&
-					currentPayment.booking.reservedUntil !== null &&
-					currentPayment.booking.reservedUntil > now;
+                if (
+                    currentPayment.status === "FAILED" ||
+                    currentPayment.status === "CANCELLED" ||
+                    currentPayment.status === "REFUNDED"
+                ) {
+                    throw new AppError(
+                        409,
+                        "Payment is already in a final state",
+                    );
+                }
 
-				await tx.payment.update({
-					where: { id: currentPayment.id },
-					data: {
-						status: "SUCCEEDED",
-						paidAt: now,
-						paymentMethod: payload.card_type || null,
-						gatewayPaymentId: validation.val_id || null,
-						gatewayResponse: getSafeGatewayPayload(
-							validation as Record<string, unknown>,
-						),
-					},
-				});
+                const now = new Date();
 
-				if (bookingCanBeConfirmed) {
-					const updatedBooking = await tx.booking.updateMany({
-						where: {
-							id: currentPayment.bookingId,
-							status: "PENDING",
-							reservedUntil: { gt: now },
-						},
-						data: {
-							status: "CONFIRMED",
-							confirmedAt: now,
-						},
-					});
+                const bookingCanBeConfirmed =
+                    currentPayment.booking.status === "PENDING" &&
+                    currentPayment.booking.reservedUntil !== null &&
+                    currentPayment.booking.reservedUntil > now;
 
-					if (updatedBooking.count !== 1) {
-						throw new AppError(
-							409,
-							"Booking status changed during payment confirmation",
-						);
-					}
+                await tx.payment.update({
+                    where: { id: currentPayment.id },
+                    data: {
+                        status: "SUCCEEDED",
+                        paidAt: now,
+                        paymentMethod: payload.card_type || null,
+                        gatewayPaymentId: validation.val_id || null,
+                        gatewayResponse: getSafeGatewayPayload(
+                            validation as Record<string, unknown>,
+                        ),
+                    },
+                });
 
-					const sortedItems = [...currentPayment.booking.items].sort((a, b) =>
-						a.ticketTypeId.localeCompare(b.ticketTypeId),
-					);
+                if (bookingCanBeConfirmed) {
+                    const updatedBooking = await tx.booking.updateMany({
+                        where: {
+                            id: currentPayment.bookingId,
+                            status: "PENDING",
+                            reservedUntil: { gt: now },
+                        },
+                        data: {
+                            status: "CONFIRMED",
+                            confirmedAt: now,
+                        },
+                    });
 
-					for (const item of sortedItems) {
-						const updatedRows = await tx.$executeRaw`
+                    if (updatedBooking.count !== 1) {
+                        throw new AppError(
+                            409,
+                            "Booking status changed during payment confirmation",
+                        );
+                    }
+
+                    const sortedItems = [
+                        ...currentPayment.booking.items,
+                    ].sort((a, b) =>
+                        a.ticketTypeId.localeCompare(b.ticketTypeId),
+                    );
+
+                    for (const item of sortedItems) {
+                        const updatedRows = await tx.$executeRaw`
                             UPDATE "ticket_types"
                             SET
                                 "reserved_quantity" = "reserved_quantity" - ${item.quantity},

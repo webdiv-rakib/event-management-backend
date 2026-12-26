@@ -1,10 +1,6 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
-import express, {
-	type Application,
-	type Request,
-	type Response,
-} from "express";
+import express, { type Application, type Request, type Response } from "express";
 import httpStatus from "http-status";
 import config from "./app/config";
 import { globalErrorHandler } from "./app/middleware/globalErrorHandler";
@@ -19,23 +15,25 @@ const allowedOrigins = new Set(
 		.filter(Boolean),
 );
 
-app.use(
-	cors({
-		origin: (origin, callback) => {
-			if (!origin) {
-				callback(null, true);
-				return;
-			}
-			const normalized = origin.replace(/\/+$/, "");
-			if (allowedOrigins.has(normalized)) {
-				callback(null, true);
-				return;
-			}
-			callback(new Error(`Origin ${origin} is not allowed by CORS`));
-		},
-		credentials: true,
-	}),
-);
+const corsMiddleware = cors({
+	origin: (origin, callback) => {
+		if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ""))) {
+			callback(null, true);
+			return;
+		}
+		callback(new Error(`Origin ${origin} is not allowed by CORS`));
+	},
+	credentials: true,
+});
+
+const gatewayCallbackPattern = /\/payments\/(success|fail|cancel|ipn)\/?$/i;
+
+app.use((req, res, next) => {
+	if (req.method === "POST" && gatewayCallbackPattern.test(req.path)) {
+		return next();
+	}
+	corsMiddleware(req, res, next);
+});
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());

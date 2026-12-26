@@ -61,7 +61,9 @@ const envSchema = z.object({
 	QR_TOKEN_SECRET: z.string().default(""),
 	STORE_ID: z.string().trim().default(""),
 	STORE_PASSWORD: z.string().trim().default(""),
-	SSL_COMMERZ_IS_LIVE: z.enum(["true", "false"]).default("false"),
+	SSL_COMMERZ_IS_LIVE: z
+    .enum(["true", "false"])
+    .default("false"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
