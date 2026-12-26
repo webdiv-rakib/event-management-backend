@@ -58,6 +58,7 @@ const envSchema = z.object({
 	CLOUDINARY_API_SECRET: z.string().default(""),
 	GOOGLE_CLIENT_ID: z.string().default(""),
 	GOOGLE_CLIENT_SECRET: z.string().default(""),
+	QR_TOKEN_SECRET: z.string().default(""),
 	STORE_ID: z.string().trim().default(""),
 	STORE_PASSWORD: z.string().trim().default(""),
 	SSL_COMMERZ_IS_LIVE: z
@@ -68,10 +69,10 @@ const envSchema = z.object({
 const parsedEnv = envSchema.safeParse(process.env);
 
 if (!parsedEnv.success) {
-	const formattedErrors = parsedEnv.error.issues
-		.map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-		.join("; ");
-	throw new Error(`Invalid environment configuration: ${formattedErrors}`);
+  const formattedErrors = parsedEnv.error.issues
+    .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+    .join("; ");
+  throw new Error(`Invalid environment configuration: ${formattedErrors}`);
 }
 
 const env = parsedEnv.data;
@@ -122,6 +123,7 @@ export default {
 	cloudinary_api_secret: env.CLOUDINARY_API_SECRET.trim(),
 	google_client_id: env.GOOGLE_CLIENT_ID.trim(),
 	google_client_secret: env.GOOGLE_CLIENT_SECRET.trim(),
+	qr_token_secret: env.QR_TOKEN_SECRET.trim(),
 	sslcommerz_store_id: env.STORE_ID.trim(),
 	sslcommerz_store_password: env.STORE_PASSWORD.trim(),
 	sslcommerz_is_live: env.SSL_COMMERZ_IS_LIVE === "true",

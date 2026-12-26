@@ -6,6 +6,7 @@ import { EventRoutes } from "../module/event/event.route";
 import { PaymentRoutes } from "../module/payment/payment.route";
 import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
 import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
+import { ticketRoutes } from "../module/ticket/ticket.routes";
 import { UserRoutes } from "../module/user/user.route";
 import { RefundRoutes } from "../module/refund/refund.route";
 
@@ -53,12 +54,16 @@ const moduleRoutes = [
 		path: "/refunds",
 		route: RefundRoutes,
 	},
+	{
+		path: "/tickets",
+		route: ticketRoutes,
+	},
 	// Register new modules here:
 	// { path: "/examples", route: ExampleRoutes },
 ];
 
 for (const route of moduleRoutes) {
-	router.use(route.path, route.route);
+  router.use(route.path, route.route);
 }
 
 export const AppRoutes = router;
