@@ -2,7 +2,7 @@ import { Server } from "socket.io";
 import type { Server as HttpServer } from "node:http";
 import config from "../config";
 
-let io: Server;
+let io: Server | undefined;
 
 export const initSocket = (httpServer: HttpServer): Server => {
 	const allowedOrigins = new Set([
@@ -38,4 +38,13 @@ export const getIO = (): Server => {
 	}
 
 	return io;
+};
+
+// Realtime updates are best effort: they must never break the API request.
+export const emitToEvent = (
+	eventId: string,
+	name: string,
+	payload: unknown,
+): void => {
+	io?.to(`event:${eventId}`).emit(name, payload);
 };
