@@ -36,7 +36,7 @@ router.get(
 router.get(
     "/:id",
     auth(Role.ATTENDEE, Role.ADMIN, Role.SUPER_ADMIN),
-    validateRequest(RefundValidation.refundIdSchema),
+    validateParams(RefundValidation.refundIdSchema),
     RefundController.getRefundDetails,
 );
 
