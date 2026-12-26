@@ -1,6 +1,7 @@
 import path from "node:path";
 import ejs from "ejs";
 import httpStatus from "http-status";
+import type { SendMailOptions } from "nodemailer";
 import config from "../config";
 import { AppError } from "../errors/AppError";
 import { isSmtpConfigured, transporter } from "../lib/nodemailer";
@@ -10,6 +11,7 @@ interface SendEmailOptions {
 	subject: string;
 	templateName: string;
 	templateData: Record<string, unknown>;
+	attachments?: SendMailOptions["attachments"];
 	silent?: boolean;
 }
 
@@ -18,6 +20,7 @@ export const sendEmail = async ({
 	subject,
 	templateName,
 	templateData,
+	attachments,
 	silent = false,
 }: SendEmailOptions): Promise<void> => {
 	try {
@@ -42,6 +45,7 @@ export const sendEmail = async ({
 			to,
 			subject,
 			html,
+			...(attachments ? { attachments } : {}),
 		});
 	} catch (error) {
 		if (silent) {

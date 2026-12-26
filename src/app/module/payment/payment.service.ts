@@ -4,6 +4,7 @@ import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import config from "../../config";
 import { AppError } from "../../errors/AppError";
+import { ticketService } from "../ticket/ticket.service";
 import type { IInitiatePaymentPayload } from "./payment.interface";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type {
@@ -397,7 +398,9 @@ const processGatewayCallback = async (
 
     const eventId = `${transactionId}:${payload.val_id || incomingStatus}`;
 
-    // Save a sanitized webhook event.
+    // Save a sanitized webhook event (or reclaim a previously FAILED webhook for retry).
+    let retriedFailedWebhook = false;
+
     try {
         await prisma.paymentWebhook.create({
             data: {
@@ -412,13 +415,44 @@ const processGatewayCallback = async (
             error instanceof Prisma.PrismaClientKnownRequestError &&
             error.code === "P2002"
         ) {
-            return {
-                message: "Callback already processed",
-                duplicate: true,
-            };
-        }
+            const existingWebhook = await prisma.paymentWebhook.findUnique({
+                where: {
+                    provider_providerEventId: {
+                        provider: "SSLCOMMERZ",
+                        providerEventId: eventId,
+                    },
+                },
+            });
 
-        throw error;
+            if (existingWebhook?.status !== "FAILED") {
+                return {
+                    message: "Callback already processed",
+                    duplicate: true,
+                };
+            }
+
+            const claimedRetry = await prisma.paymentWebhook.updateMany({
+                where: {
+                    id: existingWebhook.id,
+                    status: "FAILED",
+                },
+                data: {
+                    status: "PROCESSING",
+                    failureReason: null,
+                },
+            });
+
+            if (claimedRetry.count !== 1) {
+                return {
+                    message: "Callback already processed",
+                    duplicate: true,
+                };
+            }
+
+            retriedFailedWebhook = true;
+        } else {
+            throw error;
+        }
     }
 
     try {
@@ -482,6 +516,9 @@ const processGatewayCallback = async (
                 };
             }
 
+            let bookingConfirmedNow = false;
+            let needsTicketRecovery = false;
+
             await prisma.$transaction(async (tx) => {
                 const currentPayment = await tx.payment.findUnique({
                     where: { id: payment.id },
@@ -489,6 +526,11 @@ const processGatewayCallback = async (
                         booking: {
                             include: {
                                 items: true,
+                                tickets: {
+                                    select: {
+                                        id: true,
+                                    },
+                                },
                             },
                         },
                     },
@@ -499,6 +541,18 @@ const processGatewayCallback = async (
                 }
 
                 if (currentPayment.status === "SUCCEEDED") {
+                    const totalSeats = currentPayment.booking.items.reduce(
+                        (total, item) => total + item.quantity,
+                        0,
+                    );
+
+                    if (
+                        currentPayment.booking.status === "CONFIRMED" &&
+                        currentPayment.booking.tickets.length < totalSeats
+                    ) {
+                        needsTicketRecovery = true;
+                    }
+
                     return;
                 }
 
@@ -578,8 +632,25 @@ const processGatewayCallback = async (
                             );
                         }
                     }
+
+                    bookingConfirmedNow = true;
                 }
             });
+
+            if (bookingConfirmedNow || needsTicketRecovery) {
+                await ticketService.generateTickets(payment.bookingId);
+
+                if (bookingConfirmedNow || retriedFailedWebhook) {
+                    void ticketService
+                        .sendBookingTicketsEmail(payment.bookingId)
+                        .catch((emailError) => {
+                            console.error(
+                                `Async ticket email delivery failed for booking ${payment.bookingId}:`,
+                                emailError,
+                            );
+                        });
+                }
+            }
         } else if (
             ["FAILED", "CANCELLED", "EXPIRED", "UNATTEMPTED"].includes(
                 incomingStatus,
