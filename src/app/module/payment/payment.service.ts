@@ -441,8 +441,7 @@ const processGatewayCallback = async (
         if (retry.count !== 1) {
             return { message: "Callback already processed", duplicate: true };
         }
-
-        throw error;
+        // A previously failed callback was claimed again, so continue processing it.
     }
 
     try {
