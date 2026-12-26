@@ -1,36 +1,36 @@
+
 import { randomBytes } from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import config from "../../config";
 import { AppError } from "../../errors/AppError";
 import { emitInventoryUpdate } from "../booking/booking.service";
-import { emitInventoryUpdate } from "../booking/booking.service";
 import type { IInitiatePaymentPayload } from "./payment.interface";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type {
-	ISSLCOMMERZCallbackPayload,
-	ISSLCOMMERZValidationResponse,
+    ISSLCOMMERZCallbackPayload,
+    ISSLCOMMERZValidationResponse,
 } from "./payment.interface";
 import httpStatus from "http-status";
 
 const getGatewayBaseUrl = () =>
-	config.sslcommerz_is_live
-		? "https://securepay.sslcommerz.com"
-		: "https://sandbox.sslcommerz.com";
+    config.sslcommerz_is_live
+        ? "https://securepay.sslcommerz.com"
+        : "https://sandbox.sslcommerz.com";
 
 const getCallbackUrls = () => ({
-	success: `${config.backend_url}/api/v1/payments/success`,
-	fail: `${config.backend_url}/api/v1/payments/fail`,
-	cancel: `${config.backend_url}/api/v1/payments/cancel`,
-	ipn: `${config.backend_url}/api/v1/payments/ipn`,
+    success: `${config.backend_url}/api/v1/payments/success`,
+    fail: `${config.backend_url}/api/v1/payments/fail`,
+    cancel: `${config.backend_url}/api/v1/payments/cancel`,
+    ipn: `${config.backend_url}/api/v1/payments/ipn`,
 });
 
 const generateTransactionId = () =>
-	`ES${Date.now()}${randomBytes(5).toString("hex").toUpperCase()}`;
+    `ES${Date.now()}${randomBytes(5).toString("hex").toUpperCase()}`;
 
 const initiatePayment = async (
-	attendeeId: string,
-	payload: IInitiatePaymentPayload,
+    attendeeId: string,
+    payload: IInitiatePaymentPayload,
 ) => {
     if (!config.sslcommerz_store_id || !config.sslcommerz_store_password) {
         throw new AppError(
@@ -273,103 +273,110 @@ if (booking.status !== "PENDING") {
     }
 };
 
-const verifyGatewaySignature = (payload: Record<string, unknown>) => {
-	const verifySign = payload.verify_sign;
-	const verifyKey = payload.verify_key;
 
-	if (
-		typeof verifySign !== "string" ||
-		typeof verifyKey !== "string" ||
-		!config.sslcommerz_store_password
-	) {
-		return false;
-	}
+const verifyGatewaySignature = (
+    payload: Record<string, unknown>,
+) => {
+    const verifySign = payload.verify_sign;
+    const verifyKey = payload.verify_key;
 
-	const keys = verifyKey.split(",").filter(Boolean);
+    if (
+        typeof verifySign !== "string" ||
+        typeof verifyKey !== "string" ||
+        !config.sslcommerz_store_password
+    ) {
+        return false;
+    }
 
-	if (!keys.length || keys.some((key) => key === "store_passwd")) {
-		return false;
-	}
+    const keys = verifyKey.split(",").filter(Boolean);
 
-	const values: Record<string, string> = {};
+    if (!keys.length || keys.some((key) => key === "store_passwd")) {
+        return false;
+    }
 
-	for (const key of keys) {
-		const value = payload[key];
+    const values: Record<string, string> = {};
 
-		if (value === undefined || value === null) {
-			return false;
-		}
+    for (const key of keys) {
+        const value = payload[key];
 
-		values[key] = String(value);
-	}
+        if (value === undefined || value === null) {
+            return false;
+        }
 
-	values.store_passwd = createHash("md5")
-		.update(config.sslcommerz_store_password)
-		.digest("hex");
+        values[key] = String(value);
+    }
 
-	const serialized = Object.keys(values)
-		.sort()
-		.map((key) => `${key}=${values[key]}`)
-		.join("&");
+    values.store_passwd = createHash("md5")
+        .update(config.sslcommerz_store_password)
+        .digest("hex");
 
-	const expected = createHash("md5").update(serialized).digest("hex");
+    const serialized = Object.keys(values)
+        .sort()
+        .map((key) => `${key}=${values[key]}`)
+        .join("&");
 
-	const receivedBuffer = Buffer.from(verifySign.toLowerCase());
-	const expectedBuffer = Buffer.from(expected);
+    const expected = createHash("md5")
+        .update(serialized)
+        .digest("hex");
 
-	return (
-		receivedBuffer.length === expectedBuffer.length &&
-		timingSafeEqual(receivedBuffer, expectedBuffer)
-	);
+    const receivedBuffer = Buffer.from(verifySign.toLowerCase());
+    const expectedBuffer = Buffer.from(expected);
+
+    return (
+        receivedBuffer.length === expectedBuffer.length &&
+        timingSafeEqual(receivedBuffer, expectedBuffer)
+    );
 };
 
 const validateGatewayTransaction = async (
-	valId: string,
+    valId: string,
 ): Promise<ISSLCOMMERZValidationResponse> => {
-	if (!config.sslcommerz_store_id || !config.sslcommerz_store_password) {
-		throw new AppError(500, "SSLCommerz credentials are not configured");
-	}
+    if (!config.sslcommerz_store_id || !config.sslcommerz_store_password) {
+        throw new AppError(500, "SSLCommerz credentials are not configured");
+    }
 
-	const params = new URLSearchParams({
-		val_id: valId,
-		store_id: config.sslcommerz_store_id,
-		store_passwd: config.sslcommerz_store_password,
-		format: "json",
-	});
+    const params = new URLSearchParams({
+        val_id: valId,
+        store_id: config.sslcommerz_store_id,
+        store_passwd: config.sslcommerz_store_password,
+        format: "json",
+    });
 
-	const response = await fetch(
-		`${getGatewayBaseUrl()}/validator/api/validationserverAPI.php?${params}`,
-		{
-			method: "GET",
-			signal: AbortSignal.timeout(20000),
-		},
-	);
+    const response = await fetch(
+        `${getGatewayBaseUrl()}/validator/api/validationserverAPI.php?${params}`,
+        {
+            method: "GET",
+            signal: AbortSignal.timeout(20000),
+        },
+    );
 
-	if (!response.ok) {
-		throw new AppError(502, "SSLCommerz validation service is unavailable");
-	}
+    if (!response.ok) {
+        throw new AppError(502, "SSLCommerz validation service is unavailable");
+    }
 
-	return (await response.json()) as ISSLCOMMERZValidationResponse;
+    return await response.json() as ISSLCOMMERZValidationResponse;
 };
 
-const getSafeGatewayPayload = (payload: Record<string, unknown>) => {
-	const allowedFields = [
-		"status",
-		"tran_id",
-		"val_id",
-		"amount",
-		"currency",
-		"bank_tran_id",
-		"card_type",
-		"risk_level",
-		"risk_title",
-	];
+const getSafeGatewayPayload = (
+    payload: Record<string, unknown>,
+) => {
+    const allowedFields = [
+        "status",
+        "tran_id",
+        "val_id",
+        "amount",
+        "currency",
+        "bank_tran_id",
+        "card_type",
+        "risk_level",
+        "risk_title",
+    ];
 
-	return Object.fromEntries(
-		allowedFields
-			.filter((key) => payload[key] !== undefined)
-			.map((key) => [key, String(payload[key])]),
-	);
+    return Object.fromEntries(
+        allowedFields
+            .filter((key) => payload[key] !== undefined)
+            .map((key) => [key, String(payload[key])]),
+    );
 };
 
 
@@ -588,125 +595,134 @@ const processGatewayCallback = async (
                                 AND "reserved_quantity" >= ${item.quantity}
                         `;
 
-						if (updatedRows !== 1) {
-							throw new AppError(
-								409,
-								"Could not confirm reserved ticket stock",
-							);
-						}
-					}
+                        if (updatedRows !== 1) {
+                            throw new AppError(
+                                409,
+                                "Could not confirm reserved ticket stock",
+                            );
+                        }
+                    }
+                }
+            });
 
-					// Emit inventory update after successful payment confirmation
-					const items = currentPayment.booking.items.map((item) => ({
-						ticketTypeId: item.ticketTypeId,
-						quantity: item.quantity,
-					}));
+            await emitInventoryUpdate(
+                payment.booking.eventId,
+                payment.booking.items,
+            );
+        } else if (
+            ["FAILED", "CANCELLED", "EXPIRED", "UNATTEMPTED"].includes(
+                incomingStatus,
+            )
+        ) {
+            await prisma.payment.updateMany({
+                where: {
+                    id: payment.id,
+                    status: {
+                        in: ["INITIATED", "PENDING"],
+                    },
+                },
+                data: {
+                    status:
+                        incomingStatus === "CANCELLED"
+                            ? "CANCELLED"
+                            : "FAILED",
+                    failedAt: new Date(),
+                    gatewayResponse: getSafeGatewayPayload(rawPayload),
+                },
+            });
+        } else {
+            throw new AppError(400, "Unsupported SSLCommerz transaction status");
+        }
 
-					await emitInventoryUpdate(tx, currentPayment.booking.eventId, items);
-				}
-			});
-		} else if (
-			["FAILED", "CANCELLED", "EXPIRED", "UNATTEMPTED"].includes(incomingStatus)
-		) {
-			await prisma.payment.updateMany({
-				where: {
-					id: payment.id,
-					status: {
-						in: ["INITIATED", "PENDING"],
-					},
-				},
-				data: {
-					status: incomingStatus === "CANCELLED" ? "CANCELLED" : "FAILED",
-					failedAt: new Date(),
-					gatewayResponse: getSafeGatewayPayload(rawPayload),
-				},
-			});
-		} else {
-			throw new AppError(400, "Unsupported SSLCommerz transaction status");
-		}
+        await prisma.paymentWebhook.update({
+            where: {
+                provider_providerEventId: {
+                    provider: "SSLCOMMERZ",
+                    providerEventId: eventId,
+                },
+            },
+            data: {
+                status: "PROCESSED",
+                processedAt: new Date(),
+            },
+        });
 
-		await prisma.paymentWebhook.update({
-			where: {
-				provider_providerEventId: {
-					provider: "SSLCOMMERZ",
-					providerEventId: eventId,
-				},
-			},
-			data: {
-				status: "PROCESSED",
-				processedAt: new Date(),
-			},
-		});
+        return {
+            message: "Payment callback processed successfully",
+            duplicate: false,
+        };
+    } catch (error) {
+        await prisma.paymentWebhook.update({
+            where: {
+                provider_providerEventId: {
+                    provider: "SSLCOMMERZ",
+                    providerEventId: eventId,
+                },
+            },
+            data: {
+                status: "FAILED",
+                failureReason:
+                    error instanceof Error
+                        ? error.message
+                        : "Payment callback processing failed",
+            },
+        });
 
-		return {
-			message: "Payment callback processed successfully",
-			duplicate: false,
-		};
-	} catch (error) {
-		await prisma.paymentWebhook.update({
-			where: {
-				provider_providerEventId: {
-					provider: "SSLCOMMERZ",
-					providerEventId: eventId,
-				},
-			},
-			data: {
-				status: "FAILED",
-				failureReason:
-					error instanceof Error
-						? error.message
-						: "Payment callback processing failed",
-			},
-		});
-
-		throw error;
-	}
+        throw error;
+    }
 };
 
+
+
 const getPaymentDetails = async (
-	paymentId: string,
-	userId: string,
-	userRole: string,
+    paymentId: string,
+    userId: string,
+    userRole: string,
 ) => {
-	const payment = await prisma.payment.findUnique({
-		where: {
-			id: paymentId,
-		},
-		include: {
-			booking: {
-				select: {
-					id: true,
-					bookingNumber: true,
-					attendeeId: true,
-					status: true,
-					totalAmount: true,
-					currency: true,
-					event: {
-						select: {
-							title: true,
-							startAt: true,
-						},
-					},
-				},
-			},
-		},
-	});
+    const payment = await prisma.payment.findUnique({
+        where: {
+            id: paymentId,
+        },
+        include: {
+            booking: {
+                select: {
+                    id: true,
+                    bookingNumber: true,
+                    attendeeId: true,
+                    status: true,
+                    totalAmount: true,
+                    currency: true,
+                    event: {
+                        select: {
+                            title: true,
+                            startAt: true,
+                        },
+                    },
+                },
+            },
+        },
+    });
 
-	if (!payment) {
-		throw new AppError(404, "Payment not found");
-	}
+    if (!payment) {
+        throw new AppError(404, "Payment not found");
+    }
 
-	const isAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
+    const isAdmin =
+        userRole === "ADMIN" ||
+        userRole === "SUPER_ADMIN";
 
-	if (!isAdmin && payment.booking.attendeeId !== userId) {
-		throw new AppError(403, "You are not allowed to access this payment");
-	}
+    if (!isAdmin && payment.booking.attendeeId !== userId) {
+        throw new AppError(
+            403,
+            "You are not allowed to access this payment",
+        );
+    }
 
-	return payment;
+    return payment;
 };
 
 export const PaymentService = {
-	initiatePayment,
-	getPaymentDetails,
-	processGatewayCallback,
+    initiatePayment,
+    getPaymentDetails,
+    processGatewayCallback,
 };
