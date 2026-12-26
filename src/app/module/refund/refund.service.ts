@@ -3,6 +3,7 @@ import { Prisma } from "../../../generated/prisma/client";
 import type { RefundStatus, Role } from "../../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../errors/AppError";
+import { emitInventoryUpdate } from "../booking/booking.service";
 import type {
     IRequestRefundPayload,
     IReviewRefundPayload,
@@ -47,6 +48,8 @@ const requestRefund = async (
                 attendeeId,
             },
             include: {
+                event: { select: { startAt: true } },
+                tickets: { where: { status: "USED" }, select: { id: true } },
                 payments: {
                     where: { status: "SUCCEEDED" },
                     orderBy: { paidAt: "desc" },
@@ -68,6 +71,20 @@ const requestRefund = async (
             throw new AppError(
                 400,
                 "Only confirmed or partially refunded bookings can request a refund",
+            );
+        }
+
+        if (booking.event.startAt <= new Date()) {
+            throw new AppError(
+                400,
+                "Refunds are not available after the event has started",
+            );
+        }
+
+        if (booking.tickets.length > 0) {
+            throw new AppError(
+                400,
+                "A booking with a used ticket cannot be refunded",
             );
         }
 
@@ -276,6 +293,17 @@ const reviewRefund = async (
         }
 
         if (payload.action === "APPROVE") {
+            const usedTickets = await tx.ticket.count({
+                where: { bookingId: refund.bookingId, status: "USED" },
+            });
+
+            if (usedTickets > 0) {
+                throw new AppError(
+                    409,
+                    "A ticket from this booking was already used. Reject this refund instead",
+                );
+            }
+
             return tx.refund.update({
                 where: { id: refundId },
                 data: {
@@ -619,8 +647,43 @@ const queryGatewayRefundStatus = async (refundId: string) => {
             },
         });
 
+        if (fullyRefunded) {
+            // Refunded tickets must not work at the gate, and their seats go back on sale.
+            await tx.ticket.updateMany({
+                where: { bookingId: currentRefund.bookingId, status: "VALID" },
+                data: { status: "REFUNDED" },
+            });
+
+            const items = await tx.bookingItem.findMany({
+                where: { bookingId: currentRefund.bookingId },
+                orderBy: { ticketTypeId: "asc" },
+            });
+
+            for (const item of items) {
+                await tx.ticketType.updateMany({
+                    where: {
+                        id: item.ticketTypeId,
+                        soldQuantity: { gte: item.quantity },
+                    },
+                    data: { soldQuantity: { decrement: item.quantity } },
+                });
+            }
+        }
+
         return updatedRefund;
     });
+
+    const refundedBooking = await prisma.booking.findUnique({
+        where: { id: completedRefund.bookingId },
+        select: { eventId: true, items: { select: { ticketTypeId: true } } },
+    });
+
+    if (refundedBooking) {
+        await emitInventoryUpdate(
+            refundedBooking.eventId,
+            refundedBooking.items,
+        );
+    }
 
     return {
         message: "Refund successfully verified with SSLCommerz",
