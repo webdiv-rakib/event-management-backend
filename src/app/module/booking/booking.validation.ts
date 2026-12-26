@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 import { BookingStatus } from "../../../generated/prisma/enums";
 
@@ -8,11 +7,11 @@ const createBookingItemSchema = z.object({
         .number()
         .int("Quantity must be an integer")
         .min(1, "Quantity must be at least 1"),
-    promoCode: z.string().trim().min(3).max(64).optional(),
 });
 
 const createBookingSchema = z
     .object({
+        promoCode: z.string().trim().min(3).max(64).optional(),
         eventId: z.string().uuid("Invalid event ID"),
         items: z
             .array(createBookingItemSchema)
@@ -27,31 +26,31 @@ const createBookingSchema = z
     .superRefine((data, ctx) => {
         const ids = data.items.map((item) => item.ticketTypeId);
 
-        if (new Set(ids).size !== ids.length) {
-            ctx.addIssue({
-                code: "custom",
-                message: "Duplicate ticket types are not allowed",
-                path: ["items"],
-            });
-        }
-    });
+		if (new Set(ids).size !== ids.length) {
+			ctx.addIssue({
+				code: "custom",
+				message: "Duplicate ticket types are not allowed",
+				path: ["items"],
+			});
+		}
+	});
 
 const bookingQuerySchema = z.object({
-    page: z
-        .string()
-        .regex(/^[1-9]\d*$/, "Page must be a positive integer")
-        .optional(),
-    limit: z
-        .string()
-        .regex(/^[1-9]\d*$/, "Limit must be a positive integer")
-        .optional(),
-    status: z.nativeEnum(BookingStatus).optional(),
+	page: z
+		.string()
+		.regex(/^[1-9]\d*$/, "Page must be a positive integer")
+		.optional(),
+	limit: z
+		.string()
+		.regex(/^[1-9]\d*$/, "Limit must be a positive integer")
+		.optional(),
+	status: z.nativeEnum(BookingStatus).optional(),
 });
 
 const bookingIdSchema = z.string().uuid("Invalid booking ID");
 
 export const BookingValidation = {
-    createBookingSchema,
-    bookingQuerySchema,
-    bookingIdSchema,
+	createBookingSchema,
+	bookingQuerySchema,
+	bookingIdSchema,
 };

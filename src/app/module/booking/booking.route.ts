@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 import { auth } from "../../middleware/checkAuth";
 import { BookingController } from "./booking.controller";
@@ -10,9 +9,9 @@ const router = Router();
 router.use(auth("ATTENDEE"));
 
 router.post(
-    "/",
-    validateRequest(BookingValidation.createBookingSchema),
-    BookingController.createBooking,
+	"/",
+	validateRequest(BookingValidation.createBookingSchema),
+	BookingController.createBooking,
 );
 
 // Keep this before /:id

@@ -64,6 +64,69 @@ CREATE TYPE "review_status" AS ENUM ('PENDING', 'APPROVED', 'REJECTED');
 -- CreateEnum
 CREATE TYPE "notification_type" AS ENUM ('BOOKING_CONFIRMED', 'PAYMENT_SUCCESS', 'PAYMENT_FAILED', 'TICKET_ISSUED', 'EVENT_UPDATED', 'EVENT_CANCELLED', 'REFUND_UPDATED', 'PROMO_CODE', 'SYSTEM');
 
+-- DropIndex
+DROP INDEX "users_googleId_key";
+
+-- DropIndex
+DROP INDEX "idx_user_isDeleted";
+
+-- Preserve existing account records while moving to UUID keys and mapped columns.
+ALTER TABLE "users" DROP CONSTRAINT "users_pkey";
+ALTER TABLE "users" ALTER COLUMN "role" DROP DEFAULT;
+ALTER TABLE "users" ALTER COLUMN "status" DROP DEFAULT;
+ALTER TABLE "users" ALTER COLUMN "authProvider" DROP DEFAULT;
+ALTER TABLE "users" RENAME COLUMN "authProvider" TO "auth_provider";
+ALTER TABLE "users" RENAME COLUMN "createdAt" TO "created_at";
+ALTER TABLE "users" RENAME COLUMN "deletedAt" TO "deleted_at";
+ALTER TABLE "users" RENAME COLUMN "emailVerified" TO "email_verified";
+ALTER TABLE "users" RENAME COLUMN "imagePublicId" TO "image_public_id";
+ALTER TABLE "users" RENAME COLUMN "imageUrl" TO "image_url";
+ALTER TABLE "users" RENAME COLUMN "needPasswordChange" TO "need_password_change";
+ALTER TABLE "users" RENAME COLUMN "updatedAt" TO "updated_at";
+ALTER TABLE "users"
+    ALTER COLUMN "id" TYPE UUID USING "id"::uuid,
+    ALTER COLUMN "name" TYPE VARCHAR(160),
+    ALTER COLUMN "email" TYPE VARCHAR(320),
+    ALTER COLUMN "phone" TYPE VARCHAR(32),
+    ALTER COLUMN "created_at" TYPE TIMESTAMPTZ(6) USING "created_at" AT TIME ZONE 'UTC',
+    ALTER COLUMN "deleted_at" TYPE TIMESTAMPTZ(6) USING "deleted_at" AT TIME ZONE 'UTC',
+    ALTER COLUMN "updated_at" TYPE TIMESTAMPTZ(6) USING "updated_at" AT TIME ZONE 'UTC',
+    ALTER COLUMN "role" TYPE "user_role" USING (
+        CASE "role"::text
+            WHEN 'USER' THEN 'ATTENDEE'
+            ELSE "role"::text
+        END
+    )::"user_role",
+    ALTER COLUMN "status" TYPE "user_status" USING (
+        CASE "status"::text
+            WHEN 'BLOCKED' THEN 'BLOCKED'
+            ELSE "status"::text
+        END
+    )::"user_status",
+    ALTER COLUMN "auth_provider" TYPE "auth_provider" USING "auth_provider"::text::"auth_provider";
+UPDATE "users"
+SET "status" = 'DELETED',
+    "deleted_at" = COALESCE("deleted_at", CURRENT_TIMESTAMP)
+WHERE "isDeleted" = true OR "status" = 'DELETED';
+ALTER TABLE "users"
+    DROP COLUMN "isDeleted",
+    ALTER COLUMN "role" SET DEFAULT 'ATTENDEE',
+    ALTER COLUMN "status" SET DEFAULT 'ACTIVE',
+    ALTER COLUMN "auth_provider" SET DEFAULT 'CREDENTIAL',
+    ALTER COLUMN "image_url" DROP DEFAULT,
+    ALTER COLUMN "image_public_id" DROP DEFAULT,
+    ADD COLUMN "last_login_at" TIMESTAMPTZ(6),
+    ADD CONSTRAINT "users_pkey" PRIMARY KEY ("id");
+
+-- DropEnum
+DROP TYPE "Role";
+
+-- DropEnum
+DROP TYPE "UserStatus";
+
+-- DropEnum
+DROP TYPE "AuthProvider";
+
 -- CreateTable
 CREATE TABLE "audit_logs" (
     "id" UUID NOT NULL,
@@ -91,6 +154,28 @@ CREATE TABLE "auth_accounts" (
 
     CONSTRAINT "auth_accounts_pkey" PRIMARY KEY ("id")
 );
+
+INSERT INTO "auth_accounts" (
+    "id",
+    "user_id",
+    "provider",
+    "provider_user_id",
+    "provider_email",
+    "created_at",
+    "updated_at"
+)
+SELECT
+    gen_random_uuid(),
+    "id",
+    'GOOGLE'::"auth_provider",
+    "googleId",
+    "email",
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+FROM "users"
+WHERE "googleId" IS NOT NULL;
+
+ALTER TABLE "users" DROP COLUMN "googleId";
 
 -- CreateTable
 CREATE TABLE "booking_items" (
@@ -417,27 +502,61 @@ CREATE TABLE "tickets" (
     CONSTRAINT "tickets_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
-CREATE TABLE "users" (
-    "id" UUID NOT NULL,
-    "name" VARCHAR(160) NOT NULL,
-    "email" VARCHAR(320) NOT NULL,
-    "password" TEXT,
-    "phone" VARCHAR(32),
-    "auth_provider" "auth_provider" NOT NULL DEFAULT 'CREDENTIAL',
-    "email_verified" BOOLEAN NOT NULL DEFAULT false,
-    "role" "user_role" NOT NULL DEFAULT 'ATTENDEE',
-    "status" "user_status" NOT NULL DEFAULT 'ACTIVE',
-    "need_password_change" BOOLEAN NOT NULL DEFAULT false,
-    "image_url" TEXT,
-    "image_public_id" VARCHAR(255),
-    "deleted_at" TIMESTAMPTZ(6),
-    "last_login_at" TIMESTAMPTZ(6),
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(6) NOT NULL,
+-- Prisma does not yet express CHECK constraints in the schema language.
+ALTER TABLE "events"
+    ADD CONSTRAINT "events_valid_time_range" CHECK ("end_at" > "start_at"),
+    ADD CONSTRAINT "events_positive_capacity" CHECK ("capacity" IS NULL OR "capacity" > 0);
 
-    CONSTRAINT "users_pkey" PRIMARY KEY ("id")
-);
+ALTER TABLE "ticket_types"
+    ADD CONSTRAINT "ticket_types_nonnegative_price" CHECK ("price" >= 0),
+    ADD CONSTRAINT "ticket_types_valid_inventory" CHECK (
+        "total_quantity" >= 0
+        AND "sold_quantity" >= 0
+        AND "reserved_quantity" >= 0
+        AND "sold_quantity" + "reserved_quantity" <= "total_quantity"
+    ),
+    ADD CONSTRAINT "ticket_types_valid_booking_limits" CHECK (
+        "min_per_booking" > 0 AND "max_per_booking" >= "min_per_booking"
+    ),
+    ADD CONSTRAINT "ticket_types_valid_sale_window" CHECK (
+        "sale_starts_at" IS NULL OR "sale_ends_at" IS NULL OR "sale_ends_at" > "sale_starts_at"
+    );
+
+ALTER TABLE "bookings"
+    ADD CONSTRAINT "bookings_nonnegative_amounts" CHECK (
+        "subtotal" >= 0 AND "discount_amount" >= 0 AND "total_amount" >= 0
+    );
+
+ALTER TABLE "booking_items"
+    ADD CONSTRAINT "booking_items_positive_quantity" CHECK ("quantity" > 0),
+    ADD CONSTRAINT "booking_items_nonnegative_amounts" CHECK (
+        "unit_price" >= 0 AND "subtotal" >= 0
+    );
+
+ALTER TABLE "payments"
+    ADD CONSTRAINT "payments_nonnegative_amount" CHECK ("amount" >= 0);
+
+ALTER TABLE "refunds"
+    ADD CONSTRAINT "refunds_positive_amount" CHECK ("amount" > 0);
+
+ALTER TABLE "promo_codes"
+    ADD CONSTRAINT "promo_codes_valid_discount" CHECK (
+        "discount_value" > 0
+        AND ("discount_type" <> 'PERCENTAGE' OR "discount_value" <= 100)
+        AND ("max_discount_amount" IS NULL OR "max_discount_amount" >= 0)
+    ),
+    ADD CONSTRAINT "promo_codes_nonnegative_limits" CHECK (
+        "min_order_amount" >= 0
+        AND ("usage_limit" IS NULL OR "usage_limit" > 0)
+        AND ("per_user_limit" IS NULL OR "per_user_limit" > 0)
+        AND "used_count" >= 0
+    ),
+    ADD CONSTRAINT "promo_codes_valid_window" CHECK (
+        "starts_at" IS NULL OR "expires_at" IS NULL OR "expires_at" > "starts_at"
+    );
+
+ALTER TABLE "reviews"
+    ADD CONSTRAINT "reviews_rating_range" CHECK ("rating" BETWEEN 1 AND 5);
 
 -- CreateIndex
 CREATE INDEX "audit_logs_actor_id_created_at_idx" ON "audit_logs"("actor_id", "created_at");
@@ -651,9 +770,6 @@ CREATE INDEX "tickets_ticket_type_id_idx" ON "tickets"("ticket_type_id");
 
 -- CreateIndex
 CREATE INDEX "tickets_owner_id_idx" ON "tickets"("owner_id");
-
--- CreateIndex
-CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
 -- CreateIndex
 CREATE INDEX "users_role_status_idx" ON "users"("role", "status");

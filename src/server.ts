@@ -1,4 +1,4 @@
-import type { Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import app from "./app";
 import config from "./app/config";
 import { isSmtpConfigured, transporter } from "./app/lib/nodemailer";
@@ -8,10 +8,18 @@ import {
 	isRedisConfigured,
 	redisClient,
 } from "./app/lib/redis";
+import { initSocket } from "./app/lib/socket";
+import {
+	startBookingExpiryWorker,
+	stopBookingExpiryWorker,
+} from "./app/module/booking/booking.worker";
+import { registerEventSocket } from "./app/socket/event.socket";
 import { seedDefaultAccounts } from "./app/utils/seed";
-import { startBookingExpiryWorker, stopBookingExpiryWorker } from "./app/module/booking/booking.worker";
 
 const PORT = config.port;
+const httpServer = createServer(app);
+const io = initSocket(httpServer);
+registerEventSocket(io);
 let server: Server | undefined;
 
 const main = async () => {
@@ -45,10 +53,9 @@ const main = async () => {
 
 		startBookingExpiryWorker();
 
-		server = app.listen(PORT, () => {
+		server = httpServer.listen(PORT, () => {
 			console.log(`${config.app_name} server is running on port ${PORT}`);
 		});
-
 	} catch (error) {
 		console.error("Error starting the server:", error);
 		await prisma.$disconnect();
@@ -57,24 +64,21 @@ const main = async () => {
 };
 
 const shutdown = async (signal: string) => {
-    console.log(`Received ${signal}. Shutting down gracefully...`);
-
-    stopBookingExpiryWorker();
-
-    if (server) {
-        server.close(async () => {
-            await prisma.$disconnect();
-
-            if (redisClient.isOpen) {
-                await redisClient.quit();
-            }
-
-            process.exit(0);
-        });
-    } else {
-        await prisma.$disconnect();
-        process.exit(0);
-    }
+	console.log(`Received ${signal}. Shutting down gracefully...`);
+	stopBookingExpiryWorker();
+	io.disconnectSockets(true);
+	if (server) {
+		server.close(async () => {
+			await prisma.$disconnect();
+			if (redisClient.isOpen) {
+				await redisClient.quit();
+			}
+			process.exit(0);
+		});
+	} else {
+		await prisma.$disconnect();
+		process.exit(0);
+	}
 };
 
 process.on("SIGINT", () => void shutdown("SIGINT"));

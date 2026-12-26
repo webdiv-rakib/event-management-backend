@@ -1,15 +1,56 @@
 import { createHash } from "node:crypto";
 import { ticketUtils } from "../ticket/ticket.utils";
 import httpStatus from "http-status";
-import { Prisma } from "../../../generated/prisma/client";
+import type { Prisma } from "../../../generated/prisma/client";
+import { type CheckInResult, Role } from "../../../generated/prisma/enums";
+import { AppError } from "../../errors/AppError";
 import { prisma } from "../../lib/prisma";
-import { IVerifyCheckIn } from "./checkin.interface";
+import { emitToEvent } from "../../lib/socket";
+import type { IVerifyCheckIn } from "./checkin.interface";
+
+// Only admins, the event's organizer or its active staff can scan tickets.
+const authorizeScanner = async (
+  eventId: string,
+  userId: string,
+  role: Role,
+): Promise<string | undefined> => {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { organizerId: true },
+  });
+
+  if (!event) {
+    throw new AppError(httpStatus.NOT_FOUND, "Event not found");
+  }
+
+  if (
+    role === Role.ADMIN ||
+    role === Role.SUPER_ADMIN ||
+    event.organizerId === userId
+  ) {
+    return undefined;
+  }
+
+  const assignment = await prisma.eventStaffAssignment.findFirst({
+    where: { eventId, staffId: userId, status: "ACTIVE" },
+    select: { id: true },
+  });
+
+  if (!assignment) {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      "You are not assigned to check in tickets for this event",
+    );
+  }
+
+  return assignment.id;
+};
 
 const verifyAndCheckInTicket = async ({
-  qrToken,
-  eventId,
-  checkedInById,
-  assignmentId,
+	qrToken,
+	eventId,
+	checkedInById,
+	assignmentId,
 }: IVerifyCheckIn) => {
   // 1. Generate scanned QR hash
   const scannedCodeHash = createHash("sha256").update(qrToken).digest("hex");
@@ -17,7 +58,7 @@ const verifyAndCheckInTicket = async ({
   // Helper: Save scan history
   const createScanLog = async (
     tx: Prisma.TransactionClient,
-    result: any,
+    result: CheckInResult,
     ticketId: string | null = null,
     note?: string,
   ) => {
@@ -121,7 +162,7 @@ const verifyAndCheckInTicket = async ({
   }
 
   // 6. Atomic check-in + log
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const updateResult = await tx.ticket.updateMany({
       where: {
         id: ticket.id,
@@ -129,7 +170,7 @@ const verifyAndCheckInTicket = async ({
         status: "VALID",
       },
       data: {
-        status: "VALID",
+        status: "USED",
         usedAt: new Date(),
       },
     });
@@ -142,7 +183,7 @@ const verifyAndCheckInTicket = async ({
 
       await createScanLog(
         tx,
-        "VALID",
+        "SUCCESS",
         ticket.id,
         "Ticket successfully checked in",
       );
@@ -160,7 +201,7 @@ const verifyAndCheckInTicket = async ({
       where: { id: ticket.id },
     });
 
-    if (latestTicket?.status === "VALID") {
+    if (latestTicket?.status === "USED") {
       await createScanLog(
         tx,
         "ALREADY_USED",
@@ -190,6 +231,20 @@ const verifyAndCheckInTicket = async ({
       };
     }
 
+    if (latestTicket?.status === "REFUNDED") {
+      await createScanLog(
+        tx,
+        "REFUNDED",
+        ticket.id,
+        "Ticket has been refunded",
+      );
+
+      return {
+        status: "REFUNDED",
+        message: "This ticket has been refunded",
+      };
+    }
+
     await createScanLog(
       tx,
       "INVALID",
@@ -202,8 +257,20 @@ const verifyAndCheckInTicket = async ({
       message: "Ticket cannot be checked in",
     };
   });
+
+  if (result.status === "VALID") {
+    emitToEvent(eventId, "checkin:update", {
+      eventId,
+      ticketId: ticket.id,
+      status: "CHECKED_IN",
+      checkedInAt: result.checkedInAt,
+    });
+  }
+
+  return result;
 };
 
 export const checkinService = {
+  authorizeScanner,
   verifyAndCheckInTicket,
 };

@@ -20,9 +20,9 @@
 		"build": "prisma generate && tsc",
 		"postinstall": "prisma generate",
 		"start": "tsx src/server.ts",
+		"seed:demo": "tsx src/app/utils/seed.ts",
 		"test": "tsx --test tests/**/*.test.ts",
 		"typecheck": "tsc --noEmit",
-		"seed:demo": "tsx src/app/utils/seed.ts",
 		"prisma:generate": "prisma generate",
 		"prisma:migrate": "prisma migrate dev",
 		"prisma:deploy": "prisma migrate deploy",
@@ -51,6 +51,7 @@
 		"pg": "^8.22.0",
 		"qrcode": "^1.5.4",
 		"redis": "^6.3.1",
+		"socket.io": "^4.8.4",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
@@ -67,6 +68,7 @@
 		"@types/pg": "^8.20.0",
 		"@types/qrcode": "^1.5.6",
 		"prisma": "^7.9.1",
+		"socket.io-client": "^4.8.4",
 		"tsx": "^4.23.1",
 		"typescript": "^7.0.2"
 	}

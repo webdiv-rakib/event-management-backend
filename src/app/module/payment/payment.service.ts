@@ -4,13 +4,14 @@ import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import config from "../../config";
 import { AppError } from "../../errors/AppError";
-import { ticketService } from "../ticket/ticket.service";
+import { emitInventoryUpdate } from "../booking/booking.service";
 import type { IInitiatePaymentPayload } from "./payment.interface";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type {
     ISSLCOMMERZCallbackPayload,
     ISSLCOMMERZValidationResponse,
 } from "./payment.interface";
+import httpStatus from "http-status";
 
 const getGatewayBaseUrl = () =>
     config.sslcommerz_is_live
@@ -65,12 +66,25 @@ const initiatePayment = async (
         throw new AppError(404, "Booking not found");
     }
 
-    if (booking.status !== "PENDING") {
-        throw new AppError(
-            400,
-            "Only pending bookings can be paid",
-        );
-    }
+    
+const existingSuccessfulPayment = booking.payments.find(
+    (payment) => payment.status === "SUCCEEDED",
+);
+
+if (existingSuccessfulPayment) {
+    throw new AppError(
+        httpStatus.CONFLICT,
+        "This booking has already been paid",
+    );
+}
+
+if (booking.status !== "PENDING") {
+    throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "Only pending bookings can be paid",
+    );
+}
+
 
     if (!booking.reservedUntil || booking.reservedUntil <= new Date()) {
         throw new AppError(
@@ -412,47 +426,25 @@ const processGatewayCallback = async (
         });
     } catch (error) {
         if (
-            error instanceof Prisma.PrismaClientKnownRequestError &&
-            error.code === "P2002"
+            !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+            error.code !== "P2002"
         ) {
-            const existingWebhook = await prisma.paymentWebhook.findUnique({
-                where: {
-                    provider_providerEventId: {
-                        provider: "SSLCOMMERZ",
-                        providerEventId: eventId,
-                    },
-                },
-            });
-
-            if (existingWebhook?.status !== "FAILED") {
-                return {
-                    message: "Callback already processed",
-                    duplicate: true,
-                };
-            }
-
-            const claimedRetry = await prisma.paymentWebhook.updateMany({
-                where: {
-                    id: existingWebhook.id,
-                    status: "FAILED",
-                },
-                data: {
-                    status: "PROCESSING",
-                    failureReason: null,
-                },
-            });
-
-            if (claimedRetry.count !== 1) {
-                return {
-                    message: "Callback already processed",
-                    duplicate: true,
-                };
-            }
-
-            retriedFailedWebhook = true;
-        } else {
             throw error;
         }
+
+        const retry = await prisma.paymentWebhook.updateMany({
+            where: {
+                provider: "SSLCOMMERZ",
+                providerEventId: eventId,
+                status: "FAILED",
+            },
+            data: { status: "PROCESSING" },
+        });
+
+        if (retry.count !== 1) {
+            return { message: "Callback already processed", duplicate: true };
+        }
+        // A previously failed callback was claimed again, so continue processing it.
     }
 
     try {
@@ -637,20 +629,10 @@ const processGatewayCallback = async (
                 }
             });
 
-            if (bookingConfirmedNow || needsTicketRecovery) {
-                await ticketService.generateTickets(payment.bookingId);
-
-                if (bookingConfirmedNow || retriedFailedWebhook) {
-                    void ticketService
-                        .sendBookingTicketsEmail(payment.bookingId)
-                        .catch((emailError) => {
-                            console.error(
-                                `Async ticket email delivery failed for booking ${payment.bookingId}:`,
-                                emailError,
-                            );
-                        });
-                }
-            }
+            await emitInventoryUpdate(
+                payment.booking.eventId,
+                payment.booking.items,
+            );
         } else if (
             ["FAILED", "CANCELLED", "EXPIRED", "UNATTEMPTED"].includes(
                 incomingStatus,

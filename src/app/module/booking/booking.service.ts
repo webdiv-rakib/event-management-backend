@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
+import { emitToEvent } from "../../lib/socket";
 import { AppError } from "../../errors/AppError";
 import type {
     IBookingQuery,
@@ -219,7 +220,7 @@ const createBooking = async (
     const now = new Date();
 
     try {
-        return await prisma.$transaction(async (tx) => {
+        const createdBooking = await prisma.$transaction(async (tx) => {
 
             // Same user + same event requests run one at a time
             await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${attendeeId}:${payload.eventId}`}))`;
@@ -482,6 +483,10 @@ const createBooking = async (
 
         });
 
+        await emitInventoryUpdate(createdBooking.eventId, createdBooking.items);
+
+        return createdBooking;
+
     } catch (error) {
         if (
             error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -645,13 +650,53 @@ for (const item of sortedItems) {
     }
 };
 
+// ---------------- REALTIME INVENTORY ----------------
+
+// Call this after the transaction commits, so clients never see rolled back stock.
+export const emitInventoryUpdate = async (
+    eventId: string,
+    items: { ticketTypeId: string }[],
+): Promise<void> => {
+    try {
+        const ticketTypes = await prisma.ticketType.findMany({
+            where: { id: { in: items.map((item) => item.ticketTypeId) } },
+            select: {
+                id: true,
+                totalQuantity: true,
+                soldQuantity: true,
+                reservedQuantity: true,
+            },
+        });
+
+        const updatedAt = new Date().toISOString();
+
+        emitToEvent(
+            eventId,
+            "inventory:update",
+            ticketTypes.map((ticketType) => ({
+                eventId,
+                ticketTypeId: ticketType.id,
+                availableQuantity:
+                    ticketType.totalQuantity -
+                    ticketType.soldQuantity -
+                    ticketType.reservedQuantity,
+                reservedQuantity: ticketType.reservedQuantity,
+                soldQuantity: ticketType.soldQuantity,
+                updatedAt,
+            })),
+        );
+    } catch (error) {
+        console.error("Failed to emit inventory update:", error);
+    }
+};
+
 // ---------------- CANCEL BOOKING ----------------
 
 const cancelBooking = async (
     attendeeId: string,
     bookingId: string,
 ) => {
-    return prisma.$transaction(async (tx) => {
+    const cancelledBooking = await prisma.$transaction(async (tx) => {
         const booking = await tx.booking.findFirst({
             where: {
                 id: bookingId,
@@ -709,6 +754,15 @@ const cancelBooking = async (
             },
         });
     });
+
+    if (cancelledBooking) {
+        await emitInventoryUpdate(
+            cancelledBooking.eventId,
+            cancelledBooking.items,
+        );
+    }
+
+    return cancelledBooking;
 };
 
 // ---------------- EXPIRE BOOKINGS ----------------
@@ -765,6 +819,7 @@ const expirePendingBookings = async () => {
 
             if (wasExpired) {
                 expiredCount++;
+                await emitInventoryUpdate(booking.eventId, booking.items);
             }
         } catch (error) {
             console.error(
