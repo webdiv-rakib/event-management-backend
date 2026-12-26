@@ -7,7 +7,7 @@ import { PaymentRoutes } from "../module/payment/payment.route";
 import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
 import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
 import { UserRoutes } from "../module/user/user.route";
-// import { ExampleRoutes } from "../module/_example/example.route";
+import { RefundRoutes } from "../module/refund/refund.route";
 
 const router = Router();
 
@@ -48,6 +48,10 @@ const moduleRoutes = [
 	{
 		path: "/admin",
 		route: AdminRoutes,
+	},
+	{
+		path: "/refunds",
+		route: RefundRoutes,
 	},
 	// Register new modules here:
 	// { path: "/examples", route: ExampleRoutes },

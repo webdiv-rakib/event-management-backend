@@ -1,0 +1,798 @@
+{
+  "info": {
+    "_postman_id": "06a440e5-47fc-4554-b4ee-fc3b7d82e0ba",
+    "name": "Event-Management",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "54820868",
+    "_collection_link": "https://go.postman.co/collection/54820868-06a440e5-47fc-4554-b4ee-fc3b7d82e0ba?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"email\": \"dacaquomaubeu-3840@yopmail.com\",\r\n    \"password\": \"Password@123\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/auth/login",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"Yopmail\",\r\n    \"email\": \"dacaquomaubeu-3840@yopmail.com\",\r\n    \"password\": \"Password@123\",\r\n    \"phone\": \"01712345678\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/auth/register",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "OTP Verification",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "ticket-type",
+      "item": [
+        {
+          "name": "create ticket-type",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"eventId\": \"01a29ccb-d913-77b1-b4a3-c88d4a7f7d10\",\r\n  \"name\": \"Music\",\r\n  \"description\": \"Standard entry ticket for the concert conference.\",\r\n  \"price\": 500,\r\n  \"totalQuantity\": 100,\r\n  \"saleStartsAt\": \"2026-12-22T00:00:00.000Z\",\r\n  \"saleEndsAt\": \"2026-12-25T09:00:00.000Z\",\r\n  \"minPerBooking\": 1,\r\n  \"maxPerBooking\": 5,\r\n  \"status\": \"ACTIVE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/ticket-type",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "ticket-type"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get ticket-types by event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/ticket-type/events/01a29ccb-d913-77b1-b4a3-c88d4a7f7d10",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "ticket-type",
+                "events",
+                "01a29ccb-d913-77b1-b4a3-c88d4a7f7d10"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Single Ticket Type",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/ticket-types/01a29cd2-c0c5-7259-a1f6-32c57bdf4596",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "ticket-types",
+                "01a29cd2-c0c5-7259-a1f6-32c57bdf4596"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Ticket Type",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"status\": \"ACTIVE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/ticket-type/01a29cd2-c0c5-7259-a1f6-32c57bdf4596",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "ticket-type",
+                "01a29cd2-c0c5-7259-a1f6-32c57bdf4596"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete / Deactive",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/ticket-type/01a29d03-8a95-7054-8b3b-44dd135638fe",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "ticket-type",
+                "01a29d03-8a95-7054-8b3b-44dd135638fe"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Booking",
+      "item": [
+        {
+          "name": "Create Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"eventId\": \"01a29ccb-d913-77b1-b4a3-c88d4a7f7d10\",\r\n  \"items\": [\r\n    {\r\n      \"ticketTypeId\": \"01a29cd2-c0c5-7259-a1f6-32c57bdf4596\",\r\n      \"quantity\": 2\r\n    }\r\n  ],\r\n  \"attendeeNote\": \"Looking forward to attending this event.\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/bookings",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "bookings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Duplicate Create Booking Test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"eventId\": \"01a29ccb-d913-77b1-b4a3-c88d4a7f7d10\",\r\n  \"items\": [\r\n    {\r\n      \"ticketTypeId\": \"01a29cd2-c0c5-7259-a1f6-32c57bdf4596\",\r\n      \"quantity\": 2\r\n    }\r\n  ],\r\n  \"attendeeNote\": \"Looking forward to attending this event.\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/bookings",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "bookings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get my bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/bookings/my-bookings",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                "my-bookings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Booking details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/bookings/01a29d68-d05b-760d-bef7-aa5bca89a60d",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                "01a29d68-d05b-760d-bef7-aa5bca89a60d"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/bookings/01a29d68-d05b-760d-bef7-aa5bca89a60d/cancel",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                "01a29d68-d05b-760d-bef7-aa5bca89a60d",
+                "cancel"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Promo Codes",
+      "item": [
+        {
+          "name": "New Request",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"organizationId\": \"01a29eaf-05f0-759b-ac4c-901a4845ecae\",\r\n  \"eventId\": \"01a29ccb-d913-77b1-b4a3-c88d4a7f7d10\",\r\n  \"code\": \"EVENT20\",\r\n  \"description\": \"20 percent discount for event attendees\",\r\n  \"discountType\": \"PERCENTAGE\",\r\n  \"discountValue\": 20,\r\n  \"minOrderAmount\": 500,\r\n  \"maxDiscountAmount\": 300,\r\n  \"usageLimit\": 100,\r\n  \"perUserLimit\": 2,\r\n  \"startsAt\": \"2026-12-22T00:00:00.000Z\",\r\n  \"expiresAt\": \"2027-01-31T23:59:59.000Z\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/promo-codes",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "promo-codes"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get single promo codes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/promo-codes/01a29ee0-abaa-700d-8d8e-911c95141e9f",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "promo-codes",
+                "01a29ee0-abaa-700d-8d8e-911c95141e9f"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get all promo codes for organization",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/promo-codes?organizationId=01a29eaf-05f0-759b-ac4c-901a4845ecae&page=1&limit=10",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "promo-codes"
+              ],
+              "query": [
+                {
+                  "key": "organizationId",
+                  "value": "01a29eaf-05f0-759b-ac4c-901a4845ecae"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Promo Code",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"code\": \"EVENT10\",\r\n  \"description\": \"10 percent discount for event attendees\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/promo-codes/01a29ee0-abaa-700d-8d8e-911c95141e9f",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "promo-codes",
+                "01a29ee0-abaa-700d-8d8e-911c95141e9f"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Deactive promo code",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/promo-codes/01a29ee0-abaa-700d-8d8e-911c95141e9f/deactivate",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "promo-codes",
+                "01a29ee0-abaa-700d-8d8e-911c95141e9f",
+                "deactivate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "valid promo code use for attendee",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"code\": \"EVENT20\",\r\n  \"eventId\": \"01a29ccb-d913-77b1-b4a3-c88d4a7f7d10\",\r\n  \"amount\": 1000\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/promo-codes/validate",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "promo-codes",
+                "validate"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Payment",
+      "item": [
+        {
+          "name": "create / initiate payment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"bookingId\": \"01a2a1c1-5727-74f3-b73f-522484d274c6\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/payments/initiate",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "initiate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Payment Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5000/api/v1/payments/01a2a235-9021-758e-be91-b64b75e9e439",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "01a2a235-9021-758e-be91-b64b75e9e439"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ipn",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/payments/ipn",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "ipn"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "refund",
+      "item": [
+        {
+          "name": "create refund request for attendee",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"bookingId\": \"01a2a235-18d8-7011-bca6-1ffdf15e716a\",\r\n  \"reason\": \"I cannot attend this event due to personal reasons.\",\r\n  \"idempotencyKey\": \"refund-request-event-001\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/refunds/request",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "refunds",
+                "request"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "all refund req for admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"Yopmail\",\r\n    \"email\": \"dacaquomaubeu-3840@yopmail.com\",\r\n    \"password\": \"Password@123\",\r\n    \"phone\": \"01712345678\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/refunds?status=REQUESTED",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "refunds"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "REQUESTED"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "approve refund req for admin",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"action\": \"APPROVE\",\r\n  \"adminNote\": \"Refund request approved after review.\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/refunds/01a2a49d-9e0e-77bd-a13d-9ebb9bcbe3e0/review",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "refunds",
+                "01a2a49d-9e0e-77bd-a13d-9ebb9bcbe3e0",
+                "review"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "refund processing for admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/refunds/01a2a49d-9e0e-77bd-a13d-9ebb9bcbe3e0/process",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "refunds",
+                "01a2a49d-9e0e-77bd-a13d-9ebb9bcbe3e0",
+                "process"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get gateway status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/api/v1/refunds/01a2a49d-9e0e-77bd-a13d-9ebb9bcbe3e0/gateway-status",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "api",
+                "v1",
+                "refunds",
+                "01a2a49d-9e0e-77bd-a13d-9ebb9bcbe3e0",
+                "gateway-status"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
