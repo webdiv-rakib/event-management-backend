@@ -5,6 +5,7 @@ import { prisma } from "../../lib/prisma";
 import config from "../../config";
 import { AppError } from "../../errors/AppError";
 import { emitInventoryUpdate } from "../booking/booking.service";
+import { ticketService } from "../ticket/ticket.service";
 import type { IInitiatePaymentPayload } from "./payment.interface";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type {
@@ -426,25 +427,47 @@ const processGatewayCallback = async (
         });
     } catch (error) {
         if (
-            !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-            error.code !== "P2002"
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2002"
         ) {
+            const existingWebhook = await prisma.paymentWebhook.findUnique({
+                where: {
+                    provider_providerEventId: {
+                        provider: "SSLCOMMERZ",
+                        providerEventId: eventId,
+                    },
+                },
+            });
+
+            if (existingWebhook?.status !== "FAILED") {
+                return {
+                    message: "Callback already processed",
+                    duplicate: true,
+                };
+            }
+
+            const claimedRetry = await prisma.paymentWebhook.updateMany({
+                where: {
+                    id: existingWebhook.id,
+                    status: "FAILED",
+                },
+                data: {
+                    status: "PROCESSING",
+                    failureReason: null,
+                },
+            });
+
+            if (claimedRetry.count !== 1) {
+                return {
+                    message: "Callback already processed",
+                    duplicate: true,
+                };
+            }
+
+            retriedFailedWebhook = true;
+        } else {
             throw error;
         }
-
-        const retry = await prisma.paymentWebhook.updateMany({
-            where: {
-                provider: "SSLCOMMERZ",
-                providerEventId: eventId,
-                status: "FAILED",
-            },
-            data: { status: "PROCESSING" },
-        });
-
-        if (retry.count !== 1) {
-            return { message: "Callback already processed", duplicate: true };
-        }
-        // A previously failed callback was claimed again, so continue processing it.
     }
 
     try {
@@ -633,6 +656,20 @@ const processGatewayCallback = async (
                 payment.booking.eventId,
                 payment.booking.items,
             );
+            if (bookingConfirmedNow || needsTicketRecovery) {
+                await ticketService.generateTickets(payment.bookingId);
+
+                if (bookingConfirmedNow || retriedFailedWebhook) {
+                    void ticketService
+                        .sendBookingTicketsEmail(payment.bookingId)
+                        .catch((emailError) => {
+                            console.error(
+                                `Async ticket email delivery failed for booking ${payment.bookingId}:`,
+                                emailError,
+                            );
+                        });
+                }
+            }
         } else if (
             ["FAILED", "CANCELLED", "EXPIRED", "UNATTEMPTED"].includes(
                 incomingStatus,
