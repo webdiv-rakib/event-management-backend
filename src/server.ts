@@ -8,6 +8,7 @@ import {
 	isRedisConfigured,
 	redisClient,
 } from "./app/lib/redis";
+import { startBookingExpiryWorker, stopBookingExpiryWorker } from "./app/module/booking/booking.worker";
 
 const PORT = config.port;
 let server: Server | undefined;
@@ -39,7 +40,7 @@ const main = async () => {
 			console.log("SMTP not configured (skipping startup verification).");
 		}
 
-
+		startBookingExpiryWorker();
 
 		server = app.listen(PORT, () => {
 			console.log(`${config.app_name} server is running on port ${PORT}`);
@@ -55,6 +56,7 @@ const main = async () => {
 const shutdown = async (signal: string) => {
     console.log(`Received ${signal}. Shutting down gracefully...`);
 
+    stopBookingExpiryWorker();
 
     if (server) {
         server.close(async () => {

@@ -1,0 +1,524 @@
+
+import { randomBytes } from "node:crypto";
+import { Prisma } from "../../../generated/prisma/client";
+import { prisma } from "../../lib/prisma";
+import { AppError } from "../../errors/AppError";
+import type {
+    IBookingQuery,
+    ICreateBookingPayload,
+} from "./booking.interface";
+
+const RESERVATION_MINUTES = 10;
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 100;
+
+// ---------------- CREATE BOOKING ----------------
+
+const createBooking = async (
+    attendeeId: string,
+    payload: ICreateBookingPayload,
+    idempotencyKey: string,
+) => {
+    const now = new Date();
+
+    try {
+        return await prisma.$transaction(async (tx) => {
+
+            // Same user + same event requests run one at a time
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${attendeeId}:${payload.eventId}`}))`;
+            // Check duplicate request
+            const existingBooking = await tx.booking.findUnique({
+                where: { idempotencyKey },
+                include: { items: true },
+            });
+
+            if (existingBooking) {
+                if (existingBooking.attendeeId !== attendeeId) {
+                    throw new AppError(409, "Idempotency key already used");
+                }
+
+                const sameItems =
+                    existingBooking.eventId === payload.eventId &&
+                    existingBooking.items.length === payload.items.length &&
+                    payload.items.every((item) =>
+                        existingBooking.items.some(
+                            (existing) =>
+                                existing.ticketTypeId === item.ticketTypeId &&
+                                existing.quantity === item.quantity,
+                        ),
+                    );
+
+                if (!sameItems) {
+                    throw new AppError(
+                        409,
+                        "Idempotency key was already used with a different request",
+                    );
+                }
+
+                return existingBooking;
+            }
+
+            const activeBooking = await tx.booking.findFirst({
+                where: {
+                    attendeeId,
+                    eventId: payload.eventId,
+                    status: "PENDING",
+                    reservedUntil: { gt: now },
+                },
+                select: { bookingNumber: true },
+            });
+
+            if (activeBooking) {
+                throw new AppError(
+                    409,
+                    `You already have a pending booking (${activeBooking.bookingNumber}). Complete or cancel it first.`,
+                );
+            }
+
+            // Validate Event
+            const event = await tx.event.findUnique({
+                where: { id: payload.eventId },
+                select: {
+                    id: true,
+                    status: true,
+                    startAt: true,
+                },
+            });
+
+            if (!event) {
+                throw new AppError(404, "Event not found");
+            }
+
+            if (event.status !== "PUBLISHED") {
+                throw new AppError(400, "Event is not available for booking");
+            }
+
+            if (event.startAt <= now) {
+                throw new AppError(400, "Event has already started");
+            }
+
+            // Fetch Ticket Types
+            const ticketTypeIds = payload.items.map(
+                (item) => item.ticketTypeId,
+            );
+
+            const ticketTypes = await tx.ticketType.findMany({
+                where: {
+                    id: { in: ticketTypeIds },
+                    eventId: payload.eventId,
+                    status: "ACTIVE",
+                },
+            });
+
+            if (ticketTypes.length !== ticketTypeIds.length) {
+                throw new AppError(
+                    400,
+                    "One or more ticket types are invalid or inactive",
+                );
+            }
+
+            const ticketTypeMap = new Map(
+                ticketTypes.map((ticket) => [ticket.id, ticket]),
+            );
+
+            // Validate quantity and calculate price
+            let subtotal = new Prisma.Decimal(0);
+
+            const bookingItems = payload.items.map((item) => {
+                const ticketType = ticketTypeMap.get(item.ticketTypeId);
+
+                if (!ticketType) {
+                    throw new AppError(400, "Invalid ticket type");
+                }
+
+                if (
+                    item.quantity < ticketType.minPerBooking ||
+                    item.quantity > ticketType.maxPerBooking
+                ) {
+                    throw new AppError(
+                        400,
+                        `Quantity for ${ticketType.name} must be between ${ticketType.minPerBooking} and ${ticketType.maxPerBooking}`,
+                    );
+                }
+
+                if (
+                    ticketType.saleStartsAt &&
+                    ticketType.saleStartsAt > now
+                ) {
+                    throw new AppError(
+                        400,
+                        `${ticketType.name} sales have not started`,
+                    );
+                }
+
+                if (
+                    ticketType.saleEndsAt &&
+                    ticketType.saleEndsAt <= now
+                ) {
+                    throw new AppError(
+                        400,
+                        `${ticketType.name} sales have ended`,
+                    );
+                }
+
+                const unitPrice = ticketType.price;
+                const itemSubtotal = unitPrice.mul(item.quantity);
+
+                subtotal = subtotal.add(itemSubtotal);
+
+                return {
+                    ticketTypeId: ticketType.id,
+                    ticketTypeName: ticketType.name,
+                    unitPrice,
+                    quantity: item.quantity,
+                    subtotal: itemSubtotal,
+                };
+            });
+
+            // Atomic stock reservation
+            const sortedItems = [...bookingItems].sort((a, b) =>
+                a.ticketTypeId.localeCompare(b.ticketTypeId),
+            );
+
+            for (const item of sortedItems) {
+                const updatedRows = await tx.$executeRaw`
+                    UPDATE "ticket_types"
+                    SET
+                        "reserved_quantity" = "reserved_quantity" + ${item.quantity},
+                        "updated_at" = NOW()
+                    WHERE
+                        "id" = ${item.ticketTypeId}::uuid
+                        AND "status" = 'ACTIVE'
+                        AND (
+                            "total_quantity" - "sold_quantity" - "reserved_quantity"
+                        ) >= ${item.quantity}
+                `;
+
+                if (updatedRows !== 1) {
+                    throw new AppError(
+                        409,
+                        "Insufficient ticket stock. Please try again.",
+                    );
+                }
+            }
+
+            const bookingNumber = `ES-${Date.now()}-${randomBytes(4)
+                .toString("hex")
+                .toUpperCase()}`;
+
+            const reservedUntil = new Date(
+                now.getTime() + RESERVATION_MINUTES * 60 * 1000,
+            );
+
+            return tx.booking.create({
+                data: {
+                    bookingNumber,
+                    idempotencyKey,
+                    attendeeId,
+                    eventId: payload.eventId,
+                    status: "PENDING",
+                    subtotal,
+                    discountAmount: new Prisma.Decimal(0),
+                    totalAmount: subtotal,
+                    reservedUntil,
+                    attendeeNote: payload.attendeeNote,
+                    items: {
+                        create: bookingItems,
+                    },
+                },
+                include: {
+                    items: true,
+                    event: {
+                        select: {
+                            id: true,
+                            title: true,
+                            startAt: true,
+                        },
+                    },
+                },
+            });
+        });
+   
+    } catch (error) {
+        if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2002"
+        ) {
+            const existing = await prisma.booking.findUnique({
+                where: { idempotencyKey },
+                include: { items: true },
+            });
+
+            if (existing && existing.attendeeId === attendeeId) {
+                const sameItems =
+                    existing.eventId === payload.eventId &&
+                    existing.items.length === payload.items.length &&
+                    payload.items.every((item) =>
+                        existing.items.some(
+                            (saved) =>
+                                saved.ticketTypeId === item.ticketTypeId &&
+                                saved.quantity === item.quantity,
+                        ),
+                    );
+
+                if (!sameItems) {
+                    throw new AppError(
+                        409,
+                        "Idempotency key was already used with a different request",
+                    );
+                }
+
+                return existing;
+            }
+        }
+
+        throw error;
+    }
+
+};
+
+// ---------------- MY BOOKINGS ----------------
+
+const getMyBookings = async (
+    attendeeId: string,
+    query: IBookingQuery,
+) => {
+    const page = Math.max(Number(query.page) || DEFAULT_PAGE, 1);
+    const limit = Math.min(
+        Math.max(Number(query.limit) || DEFAULT_LIMIT, 1),
+        MAX_LIMIT,
+    );
+
+    const where: Prisma.BookingWhereInput = {
+        attendeeId,
+        ...(query.status ? { status: query.status } : {}),
+    };
+
+    const [bookings, total] = await prisma.$transaction([
+        prisma.booking.findMany({
+            where,
+            skip: (page - 1) * limit,
+            take: limit,
+            orderBy: { createdAt: "desc" },
+            include: {
+                event: {
+                    select: {
+                        id: true,
+                        title: true,
+                        slug: true,
+                        bannerUrl: true,
+                        startAt: true,
+                        venueName: true,
+                        city: true,
+                    },
+                },
+                items: true,
+            },
+        }),
+        prisma.booking.count({ where }),
+    ]);
+
+    return {
+        bookings,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+        },
+    };
+};
+
+// ---------------- BOOKING DETAILS ----------------
+
+const getBookingDetails = async (
+    attendeeId: string,
+    bookingId: string,
+) => {
+    const booking = await prisma.booking.findFirst({
+        where: {
+            id: bookingId,
+            attendeeId,
+        },
+        include: {
+            event: true,
+            items: true,
+            payments: true,
+            tickets: true,
+        },
+    });
+
+    if (!booking) {
+        throw new AppError(404, "Booking not found");
+    }
+
+    return booking;
+};
+
+// ---------------- RELEASE RESERVED STOCK ----------------
+
+const releaseReservedStock = async (
+    tx: Prisma.TransactionClient,
+    items: {
+        ticketTypeId: string;
+        quantity: number;
+    }[],
+) => {
+    for (const item of items) {
+        const updatedRows = await tx.$executeRaw`
+            UPDATE "ticket_types"
+            SET
+                "reserved_quantity" = "reserved_quantity" - ${item.quantity},
+                "updated_at" = NOW()
+            WHERE
+                "id" = ${item.ticketTypeId}::uuid
+                AND "reserved_quantity" >= ${item.quantity}
+        `;
+
+        if (updatedRows !== 1) {
+            throw new AppError(
+                409,
+                "Could not release reserved ticket stock. Please contact support.",
+            );
+        }
+    }
+};
+
+// ---------------- CANCEL BOOKING ----------------
+
+const cancelBooking = async (
+    attendeeId: string,
+    bookingId: string,
+) => {
+    return prisma.$transaction(async (tx) => {
+        const booking = await tx.booking.findFirst({
+            where: {
+                id: bookingId,
+                attendeeId,
+            },
+            include: {
+                items: true,
+            },
+        });
+
+        if (!booking) {
+            throw new AppError(404, "Booking not found");
+        }
+
+        if (booking.status !== "PENDING") {
+            throw new AppError(
+                400,
+                "Only pending bookings can be cancelled",
+            );
+        }
+
+        const updated = await tx.booking.updateMany({
+            where: {
+                id: bookingId,
+                attendeeId,
+                status: "PENDING",
+            },
+            data: {
+                status: "CANCELLED",
+                cancelledAt: new Date(),
+            },
+        });
+
+        if (updated.count !== 1) {
+            throw new AppError(
+                409,
+                "Booking status changed. Please refresh and try again.",
+            );
+        }
+
+        await releaseReservedStock(tx, booking.items);
+
+        return tx.booking.findUnique({
+            where: { id: bookingId },
+            include: {
+                items: true,
+                event: {
+                    select: {
+                        id: true,
+                        title: true,
+                    },
+                },
+            },
+        });
+    });
+};
+
+// ---------------- EXPIRE BOOKINGS ----------------
+
+const expirePendingBookings = async () => {
+    const now = new Date();
+
+    const expiredBookings = await prisma.booking.findMany({
+        where: {
+            status: "PENDING",
+            reservedUntil: {
+                lte: now,
+            },
+        },
+        take: 100,
+        orderBy: {
+            reservedUntil: "asc",
+        },
+        include: {
+            items: true,
+        },
+    });
+
+    let expiredCount = 0;
+
+    for (const booking of expiredBookings) {
+        try {
+            const wasExpired = await prisma.$transaction(async (tx) => {
+                const updated = await tx.booking.updateMany({
+                    where: {
+                        id: booking.id,
+                        status: "PENDING",
+                        reservedUntil: {
+                            lte: now,
+                        },
+                    },
+                    data: {
+                        status: "EXPIRED",
+                        expiredAt: now,
+                    },
+                });
+
+                // Another process may already have cancelled/expired it.
+                if (updated.count !== 1) {
+                    return false;
+                }
+
+                await releaseReservedStock(tx, booking.items);
+
+                return true;
+            });
+
+            if (wasExpired) {
+                expiredCount++;
+            }
+        } catch (error) {
+            console.error(
+                `Failed to expire booking ${booking.bookingNumber}:`,
+                error,
+            );
+        }
+    }
+
+    return expiredCount;
+};
+
+// ---------------- EXPORT ----------------
+
+export const BookingService = {
+    createBooking,
+    getMyBookings,
+    getBookingDetails,
+    cancelBooking,
+    expirePendingBookings,
+};
