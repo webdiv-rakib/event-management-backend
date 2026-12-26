@@ -130,8 +130,8 @@ const io = getIO();
 
 The following helper functions are available for emitting events:
 
-- `emitInventoryUpdate(tx, eventId, items)` - Emits inventory:update events
-- `emitCheckInUpdate(tx, eventId, ticketId)` - Emits checkin:update events
+- `emitInventoryUpdate(eventId, items)` - Emits inventory:update events
+- `emitToEvent(eventId, name, payload)` - Emits any event to an event room
 
 Both functions are exported from their respective modules and should be called after successful database transactions.
 
