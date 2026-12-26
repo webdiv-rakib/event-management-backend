@@ -226,10 +226,7 @@ const createBooking = async (
             // Check duplicate request
             const existingBooking = await tx.booking.findUnique({
                 where: { idempotencyKey },
-                include: {
-                    items: true,
-                    promoCode: { select: { code: true } }
-                },
+                include: { items: true },
             });
 
             if (existingBooking) {
@@ -291,7 +288,6 @@ const createBooking = async (
                 where: { id: payload.eventId },
                 select: {
                     id: true,
-                    organizationId: true,
                     status: true,
                     startAt: true,
                 },
@@ -435,7 +431,7 @@ const createBooking = async (
                 now.getTime() + RESERVATION_MINUTES * 60 * 1000,
             );
 
-            const booking = await tx.booking.create({
+            return tx.booking.create({
                 data: {
                     bookingNumber,
                     idempotencyKey,
@@ -443,9 +439,8 @@ const createBooking = async (
                     eventId: payload.eventId,
                     status: "PENDING",
                     subtotal,
-                    promoCodeId: promoResult.promoCodeId,
-                    discountAmount: promoResult.discountAmount,
-                    totalAmount: promoResult.totalAmount,
+                    discountAmount: new Prisma.Decimal(0),
+                    totalAmount: subtotal,
                     reservedUntil,
                     attendeeNote: payload.attendeeNote,
                     items: {
@@ -454,7 +449,6 @@ const createBooking = async (
                 },
                 include: {
                     items: true,
-                    promoCode: { select: { code: true } },
                     event: {
                         select: {
                             id: true,
@@ -464,24 +458,8 @@ const createBooking = async (
                     },
                 },
             });
-
-            if (promoResult.promoCodeId) {
-                await tx.promoCodeUsage.create({
-                    data: {
-                        promoCodeId: promoResult.promoCodeId,
-                        bookingId: booking.id,
-                        userId: attendeeId,
-                        discountAmount: promoResult.discountAmount,
-                    },
-                });
-            }
-
-
-            return booking;
-
-
         });
-
+   
     } catch (error) {
         if (
             error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -489,10 +467,7 @@ const createBooking = async (
         ) {
             const existing = await prisma.booking.findUnique({
                 where: { idempotencyKey },
-                include: {
-                    items: true,
-                    promoCode: { select: { code: true } }
-                },
+                include: { items: true },
             });
 
             if (existing && existing.attendeeId === attendeeId) {
@@ -694,8 +669,6 @@ const cancelBooking = async (
 
         await releaseReservedStock(tx, booking.items);
 
-        await releasePromoCodeUsage(tx, booking.id);
-
         return tx.booking.findUnique({
             where: { id: bookingId },
             include: {
@@ -757,8 +730,6 @@ const expirePendingBookings = async () => {
                 }
 
                 await releaseReservedStock(tx, booking.items);
-
-                await releasePromoCodeUsage(tx, booking.id);
 
                 return true;
             });

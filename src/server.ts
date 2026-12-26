@@ -42,8 +42,6 @@ const main = async () => {
 			console.log("SMTP not configured (skipping startup verification).");
 		}
 
-		await seedDefaultAccounts();
-
 		startBookingExpiryWorker();
 
 		server = app.listen(PORT, () => {

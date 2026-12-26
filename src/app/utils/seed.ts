@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import bcrypt from "bcryptjs";
 import {
 	AuthProvider,
@@ -377,11 +378,18 @@ const runSeed = async () => {
 	console.log("All seed operations completed successfully.");
 };
 
-runSeed()
-	.catch((error) => {
-		console.error("Seed failed:", error);
-		process.exitCode = 1;
-	})
-	.finally(async () => {
-		await prisma.$disconnect();
-	});
+// server.ts imports this file, so run the demo seed only through "npm run seed:demo".
+const isDirectRun =
+	Boolean(process.argv[1]) &&
+	import.meta.url === pathToFileURL(process.argv[1] as string).href;
+
+if (isDirectRun) {
+	runSeed()
+		.catch((error) => {
+			console.error("Seed failed:", error);
+			process.exitCode = 1;
+		})
+		.finally(async () => {
+			await prisma.$disconnect();
+		});
+}
