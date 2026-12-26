@@ -3,6 +3,7 @@ import { AuthRoutes } from "../module/auth/auth.route";
 import { AdminRoutes } from "../module/admin/admin.route";
 import { EventRoutes } from "../module/event/event.route";
 import { UserRoutes } from "../module/user/user.route";
+import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
 import { BookingRoutes } from "../module/booking/booking.route";
 import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
 
@@ -20,6 +21,10 @@ const moduleRoutes = [
 	{
 		path: "/events",
 		route: EventRoutes,
+	},
+	{
+		path: "/promo-codes",
+		route: PromoCodeRoutes
 	},
 	{
 		path: "/bookings",
