@@ -10,6 +10,7 @@ export interface ICreateBookingPayload {
     eventId: string;
     items: ICreateBookingItemPayload[];
     attendeeNote?: string;
+    promoCode?: string;
 }
 
 export interface IBookingQuery {
