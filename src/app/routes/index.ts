@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { AdminRoutes } from "../module/admin/admin.route";
+import { analyticsRoutes } from "../module/analytics/analytics.routes";
 import { AuthRoutes } from "../module/auth/auth.route";
 import { BookingRoutes } from "../module/booking/booking.route";
 import { checkinRoutes } from "../module/checkin/checkin.route";
@@ -63,12 +64,16 @@ const moduleRoutes = [
 		path: "/checkin",
 		route: checkinRoutes,
 	},
+	{
+		path: "/analytics",
+		route: analyticsRoutes,
+	},
 	// Register new modules here:
 	// { path: "/examples", route: ExampleRoutes },
 ];
 
 for (const route of moduleRoutes) {
-	router.use(route.path, route.route);
+  router.use(route.path, route.route);
 }
 
 export const AppRoutes = router;

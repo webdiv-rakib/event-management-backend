@@ -1300,17 +1300,39 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/organizers?page=1&limit=10&search=&sort=createdAt_desc",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "organizers"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "organizers"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "limit", "value": "10" },
-                { "key": "search", "value": "" },
-                { "key": "sort", "value": "createdAt_desc" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt_desc"
+                }
               ]
             },
             "description": "Protected: ADMIN only. Supports page, limit, search, status, and sorting."
@@ -1322,12 +1344,24 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/organizers/{{organizerId}}/approve",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "organizers", "{{organizerId}}", "approve"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "organizers",
+                "{{organizerId}}",
+                "approve"
+              ]
             },
             "description": "Protected: ADMIN only. Approves the organizer's owned organization."
           },
@@ -1338,12 +1372,24 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/organizers/{{organizerId}}/block",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "organizers", "{{organizerId}}", "block"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "organizers",
+                "{{organizerId}}",
+                "block"
+              ]
             },
             "description": "Protected: ADMIN only. Blocks the organizer account and suspends owned organizations."
           },
@@ -1354,12 +1400,24 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/organizers/{{organizerId}}/unblock",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "organizers", "{{organizerId}}", "unblock"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "organizers",
+                "{{organizerId}}",
+                "unblock"
+              ]
             },
             "description": "Protected: ADMIN only. Reactivates a blocked organizer."
           },
@@ -1370,12 +1428,24 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/events/{{moderationEventId}}/approve",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "events", "{{moderationEventId}}", "approve"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "events",
+                "{{moderationEventId}}",
+                "approve"
+              ]
             },
             "description": "Protected: ADMIN only. Sets PENDING_APPROVAL to APPROVED without changing public visibility."
           },
@@ -1386,18 +1456,37 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Event information does not meet platform guidelines.\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/events/{{moderationEventId}}/reject",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "events", "{{moderationEventId}}", "reject"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "events",
+                "{{moderationEventId}}",
+                "reject"
+              ]
             },
             "description": "Protected: ADMIN only. Stores an optional 1-1000 character moderation reason."
           },
@@ -1408,18 +1497,37 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/events/{{moderationEventId}}/reject",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "events", "{{moderationEventId}}", "reject"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "events",
+                "{{moderationEventId}}",
+                "reject"
+              ]
             },
             "description": "Protected: ADMIN only. Rejection reason is optional."
           },
@@ -1451,12 +1559,22 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/stats",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "stats"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "stats"
+              ]
             },
             "description": "Protected: ADMIN only. Returns total users, organizers, events, successful bookings, and net revenue."
           },
@@ -1996,6 +2114,208 @@
               ]
             },
             "description": "This should fail Zod validation before any database query is executed."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "tickets",
+      "item": [
+        {
+          "name": "get-my-all-tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/my",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "my"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get-my-ticket-details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "checkIn",
+      "item": [
+        {
+          "name": "verify-ticket",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"qrToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo-ticket-token\",\r\n  \"eventId\": \"019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6d\",\r\n  \"checkedInById\": \"019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6e\",\r\n  \"assignmentId\": \"019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6f\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/checkin/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "checkin",
+                "verify"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "analytics(organizer)",
+      "item": [
+        {
+          "name": "event-overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/events/:eventId/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "events",
+                ":eventId",
+                "overview"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "event-sales",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/events/:eventId/sales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "events",
+                ":eventId",
+                "sales"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ticket-breakdown",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/events/:eventId/ticket-breakdown",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "events",
+                ":eventId",
+                "ticket-breakdown"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "event-attende",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/events/:eventId/attendees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "events",
+                ":eventId",
+                "attendees"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": ""
+                }
+              ]
+            }
           },
           "response": []
         }
