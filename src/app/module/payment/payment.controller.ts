@@ -42,6 +42,7 @@ const getPaymentDetails = catchAsync(async (req: Request, res: Response) => {
 });
 
 const handleSuccess = catchAsync(async (req: Request, res: Response) => {
+    
     await PaymentService.processGatewayCallback(req.body);
 
     const transactionId = String(req.body.tran_id ?? "");

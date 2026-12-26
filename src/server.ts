@@ -8,8 +8,11 @@ import {
 	isRedisConfigured,
 	redisClient,
 } from "./app/lib/redis";
+import {
+	startBookingExpiryWorker,
+	stopBookingExpiryWorker,
+} from "./app/module/booking/booking.worker";
 import { seedDefaultAccounts } from "./app/utils/seed";
-import { startBookingExpiryWorker, stopBookingExpiryWorker } from "./app/module/booking/booking.worker";
 
 const PORT = config.port;
 let server: Server | undefined;
@@ -48,7 +51,6 @@ const main = async () => {
 		server = app.listen(PORT, () => {
 			console.log(`${config.app_name} server is running on port ${PORT}`);
 		});
-
 	} catch (error) {
 		console.error("Error starting the server:", error);
 		await prisma.$disconnect();
@@ -57,24 +59,20 @@ const main = async () => {
 };
 
 const shutdown = async (signal: string) => {
-    console.log(`Received ${signal}. Shutting down gracefully...`);
-
-    stopBookingExpiryWorker();
-
-    if (server) {
-        server.close(async () => {
-            await prisma.$disconnect();
-
-            if (redisClient.isOpen) {
-                await redisClient.quit();
-            }
-
-            process.exit(0);
-        });
-    } else {
-        await prisma.$disconnect();
-        process.exit(0);
-    }
+	console.log(`Received ${signal}. Shutting down gracefully...`);
+	stopBookingExpiryWorker();
+	if (server) {
+		server.close(async () => {
+			await prisma.$disconnect();
+			if (redisClient.isOpen) {
+				await redisClient.quit();
+			}
+			process.exit(0);
+		});
+	} else {
+		await prisma.$disconnect();
+		process.exit(0);
+	}
 };
 
 process.on("SIGINT", () => void shutdown("SIGINT"));

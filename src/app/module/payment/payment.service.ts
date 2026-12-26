@@ -10,6 +10,7 @@ import type {
     ISSLCOMMERZCallbackPayload,
     ISSLCOMMERZValidationResponse,
 } from "./payment.interface";
+import httpStatus from "http-status";
 
 const getGatewayBaseUrl = () =>
     config.sslcommerz_is_live
@@ -64,12 +65,25 @@ const initiatePayment = async (
         throw new AppError(404, "Booking not found");
     }
 
-    if (booking.status !== "PENDING") {
-        throw new AppError(
-            400,
-            "Only pending bookings can be paid",
-        );
-    }
+    
+const existingSuccessfulPayment = booking.payments.find(
+    (payment) => payment.status === "SUCCEEDED",
+);
+
+if (existingSuccessfulPayment) {
+    throw new AppError(
+        httpStatus.CONFLICT,
+        "This booking has already been paid",
+    );
+}
+
+if (booking.status !== "PENDING") {
+    throw new AppError(
+        httpStatus.BAD_REQUEST,
+        "Only pending bookings can be paid",
+    );
+}
+
 
     if (!booking.reservedUntil || booking.reservedUntil <= new Date()) {
         throw new AppError(
@@ -409,16 +423,25 @@ const processGatewayCallback = async (
         });
     } catch (error) {
         if (
-            error instanceof Prisma.PrismaClientKnownRequestError &&
-            error.code === "P2002"
+            !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+            error.code !== "P2002"
         ) {
-            return {
-                message: "Callback already processed",
-                duplicate: true,
-            };
+            throw error;
         }
 
-        throw error;
+        const retry = await prisma.paymentWebhook.updateMany({
+            where: {
+                provider: "SSLCOMMERZ",
+                providerEventId: eventId,
+                status: "FAILED",
+            },
+            data: { status: "PROCESSING" },
+        });
+
+        if (retry.count !== 1) {
+            return { message: "Callback already processed", duplicate: true };
+        }
+        // A previously failed callback was claimed again, so continue processing it.
     }
 
     try {
