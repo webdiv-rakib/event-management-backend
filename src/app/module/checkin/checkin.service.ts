@@ -5,6 +5,7 @@ import type { Prisma } from "../../../generated/prisma/client";
 import { type CheckInResult, Role } from "../../../generated/prisma/enums";
 import { AppError } from "../../errors/AppError";
 import { prisma } from "../../lib/prisma";
+import { emitToEvent } from "../../lib/socket";
 import type { IVerifyCheckIn } from "./checkin.interface";
 
 // Only admins, the event's organizer or its active staff can scan tickets.
@@ -46,10 +47,10 @@ const authorizeScanner = async (
 };
 
 const verifyAndCheckInTicket = async ({
-  qrToken,
-  eventId,
-  checkedInById,
-  assignmentId,
+	qrToken,
+	eventId,
+	checkedInById,
+	assignmentId,
 }: IVerifyCheckIn) => {
   // 1. Generate scanned QR hash
   const scannedCodeHash = createHash("sha256").update(qrToken).digest("hex");
@@ -161,7 +162,7 @@ const verifyAndCheckInTicket = async ({
   }
 
   // 6. Atomic check-in + log
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const updateResult = await tx.ticket.updateMany({
       where: {
         id: ticket.id,
@@ -256,6 +257,17 @@ const verifyAndCheckInTicket = async ({
       message: "Ticket cannot be checked in",
     };
   });
+
+  if (result.status === "VALID") {
+    emitToEvent(eventId, "checkin:update", {
+      eventId,
+      ticketId: ticket.id,
+      status: "CHECKED_IN",
+      checkedInAt: result.checkedInAt,
+    });
+  }
+
+  return result;
 };
 
 export const checkinService = {

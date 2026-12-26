@@ -19,14 +19,14 @@ const verifyTicket = catchAsync(async (req: Request, res: Response) => {
     assignmentId,
   });
 
-  sendResponse(res, {
-    statusCode: result.status === "VALID" ? 200 : 409,
-    success: result.status === "VALID",
-    message: result.message,
-    data: result,
-  });
+	sendResponse(res, {
+		statusCode: result.status === "VALID" ? 200 : 409,
+		success: result.status === "VALID",
+		message: result.message,
+		data: result,
+	});
 });
 
 export const checkInController = {
-  verifyTicket,
+	verifyTicket,
 };

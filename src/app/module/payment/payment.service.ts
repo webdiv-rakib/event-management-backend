@@ -4,6 +4,7 @@ import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import config from "../../config";
 import { AppError } from "../../errors/AppError";
+import { emitInventoryUpdate } from "../booking/booking.service";
 import type { IInitiatePaymentPayload } from "./payment.interface";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type {
@@ -603,6 +604,11 @@ const processGatewayCallback = async (
                     }
                 }
             });
+
+            await emitInventoryUpdate(
+                payment.booking.eventId,
+                payment.booking.items,
+            );
         } else if (
             ["FAILED", "CANCELLED", "EXPIRED", "UNATTEMPTED"].includes(
                 incomingStatus,

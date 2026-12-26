@@ -69,10 +69,10 @@ const envSchema = z.object({
 const parsedEnv = envSchema.safeParse(process.env);
 
 if (!parsedEnv.success) {
-  const formattedErrors = parsedEnv.error.issues
-    .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-    .join("; ");
-  throw new Error(`Invalid environment configuration: ${formattedErrors}`);
+	const formattedErrors = parsedEnv.error.issues
+		.map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+		.join("; ");
+	throw new Error(`Invalid environment configuration: ${formattedErrors}`);
 }
 
 const env = parsedEnv.data;

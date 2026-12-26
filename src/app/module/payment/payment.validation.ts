@@ -1,18 +1,14 @@
-
 import { z } from "zod";
 
 const uuidSchema = z.string().uuid("Invalid UUID");
 
 const transactionIdSchema = z
-    .string()
-    .trim()
-    .min(1, "Transaction ID is required")
-    .max(30, "Transaction ID is too long");
+	.string()
+	.trim()
+	.min(1, "Transaction ID is required")
+	.max(30, "Transaction ID is too long");
 
-const optionalGatewayString = z
-    .string()
-    .optional()
-    .or(z.literal(""));
+const optionalGatewayString = z.string().optional().or(z.literal(""));
 
 const initiatePaymentSchema = z.object({
         bookingId: uuidSchema,
@@ -39,24 +35,26 @@ const callbackSchema = z.object({
     }).passthrough()
 
 const paymentQuerySchema = z.object({
-    query: z.object({
-        page: z.string().optional(),
-        limit: z.string().optional(),
-        status: z.enum([
-            "INITIATED",
-            "PENDING",
-            "SUCCEEDED",
-            "FAILED",
-            "CANCELLED",
-            "PARTIALLY_REFUNDED",
-            "REFUNDED",
-        ]).optional(),
-    }),
+	query: z.object({
+		page: z.string().optional(),
+		limit: z.string().optional(),
+		status: z
+			.enum([
+				"INITIATED",
+				"PENDING",
+				"SUCCEEDED",
+				"FAILED",
+				"CANCELLED",
+				"PARTIALLY_REFUNDED",
+				"REFUNDED",
+			])
+			.optional(),
+	}),
 });
 
 export const PaymentValidation = {
-    initiatePaymentSchema,
-    paymentIdSchema,
-    callbackSchema,
-    paymentQuerySchema,
+	initiatePaymentSchema,
+	paymentIdSchema,
+	callbackSchema,
+	paymentQuerySchema,
 };

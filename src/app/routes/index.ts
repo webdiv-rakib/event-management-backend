@@ -68,7 +68,7 @@ const moduleRoutes = [
 ];
 
 for (const route of moduleRoutes) {
-  router.use(route.path, route.route);
+	router.use(route.path, route.route);
 }
 
 export const AppRoutes = router;
