@@ -8,13 +8,13 @@ import {
 	isRedisConfigured,
 	redisClient,
 } from "./app/lib/redis";
-import { seedDefaultAccounts } from "./app/utils/seed";
+import { initSocket } from "./app/lib/socket";
 import {
 	startBookingExpiryWorker,
 	stopBookingExpiryWorker,
 } from "./app/module/booking/booking.worker";
-import { initSocket } from "./app/lib/socket";
 import { registerEventSocket } from "./app/socket/event.socket";
+import { seedDefaultAccounts } from "./app/utils/seed";
 
 const PORT = config.port;
 const httpServer = createServer(app);
@@ -65,17 +65,14 @@ const main = async () => {
 
 const shutdown = async (signal: string) => {
 	console.log(`Received ${signal}. Shutting down gracefully...`);
-
 	stopBookingExpiryWorker();
-
+	io.disconnectSockets(true);
 	if (server) {
 		server.close(async () => {
 			await prisma.$disconnect();
-
 			if (redisClient.isOpen) {
 				await redisClient.quit();
 			}
-
 			process.exit(0);
 		});
 	} else {

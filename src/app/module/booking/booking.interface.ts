@@ -13,7 +13,7 @@ export interface ICreateBookingPayload {
 }
 
 export interface IBookingQuery {
-	page?: string;
-	limit?: string;
-	status?: BookingStatus;
+    page?: string;
+    limit?: string;
+    status?: BookingStatus;
 }

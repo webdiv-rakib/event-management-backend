@@ -11,35 +11,28 @@ const transactionIdSchema = z
 const optionalGatewayString = z.string().optional().or(z.literal(""));
 
 const initiatePaymentSchema = z.object({
-	body: z.object({
-		bookingId: uuidSchema,
-	}),
+        bookingId: uuidSchema,
+    
 });
 
 const paymentIdSchema = z.object({
-	params: z.object({
-		id: uuidSchema,
-	}),
+        id: uuidSchema,
 });
 
 const callbackSchema = z.object({
-	body: z
-		.object({
-			tran_id: transactionIdSchema,
-			val_id: optionalGatewayString,
-			amount: optionalGatewayString,
-			currency: optionalGatewayString,
-			status: optionalGatewayString,
-			bank_tran_id: optionalGatewayString,
-			card_type: optionalGatewayString,
-			store_amount: optionalGatewayString,
-			verify_sign: optionalGatewayString,
-			verify_key: optionalGatewayString,
-			risk_level: optionalGatewayString,
-			risk_title: optionalGatewayString,
-		})
-		.passthrough(),
-});
+        tran_id: transactionIdSchema,
+        val_id: optionalGatewayString,
+        amount: optionalGatewayString,
+        currency: optionalGatewayString,
+        status: optionalGatewayString,
+        bank_tran_id: optionalGatewayString,
+        card_type: optionalGatewayString,
+        store_amount: optionalGatewayString,
+        verify_sign: optionalGatewayString,
+        verify_key: optionalGatewayString,
+        risk_level: optionalGatewayString,
+        risk_title: optionalGatewayString,
+    }).passthrough()
 
 const paymentQuerySchema = z.object({
 	query: z.object({
