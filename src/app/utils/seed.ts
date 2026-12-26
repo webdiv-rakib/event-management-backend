@@ -39,7 +39,10 @@ const seedUserByRole = async ({
 		return;
 	}
 
-	const hashedPassword = await bcrypt.hash(password, config.bcrypt_salt_rounds);
+	const hashedPassword = await bcrypt.hash(
+		password,
+		config.bcrypt_salt_rounds
+	);
 
 	await prisma.user.create({
 		data: {
@@ -248,10 +251,9 @@ export const seedDemoPromoCode = async (event: {
 // Demo Published Event
 // ------------------------------------
 
-export const seedDemoEvent = async (organization: {
-	id: string;
-	ownerId: string;
-}) => {
+export const seedDemoEvent = async (organization: { id: string; ownerId: string }) => {
+
+
 	const category = await prisma.eventCategory.findUnique({
 		where: {
 			slug: "technology",
@@ -315,10 +317,7 @@ export const seedDemoEvent = async (organization: {
 	return event;
 };
 
-export const seedDemoTicketTypes = async (event: {
-	id: string;
-	startAt: Date;
-}) => {
+export const seedDemoTicketTypes = async (event: { id: string; startAt: Date }) => {
 	const ticketTypes = [
 		{ name: "Regular", price: 500, totalQuantity: 150, maxPerBooking: 5 },
 		{ name: "VIP", price: 1500, totalQuantity: 50, maxPerBooking: 2 },
@@ -348,10 +347,7 @@ export const seedDemoTicketTypes = async (event: {
 	return result;
 };
 
-export const seedDemoBooking = async (
-	eventId: string,
-	ticketTypeId: string,
-) => {
+export const seedDemoBooking = async (eventId: string, ticketTypeId: string) => {
 	const email = config.user_email?.trim().toLowerCase();
 	if (!email) return;
 
