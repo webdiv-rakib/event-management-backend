@@ -52,8 +52,9 @@ const verifyAndCheckInTicket = async ({
 	checkedInById,
 	assignmentId,
 }: IVerifyCheckIn) => {
-	// 1. Generate scanned QR hash
-	const scannedCodeHash = createHash("sha256").update(qrToken).digest("hex");
+	// 1. Trim input and generate scanned code hash
+	const rawCode = qrToken.trim();
+	const scannedCodeHash = createHash("sha256").update(rawCode).digest("hex");
 
 	// Helper: Save scan history
 	const createScanLog = async (
@@ -75,54 +76,69 @@ const verifyAndCheckInTicket = async ({
 		});
 	};
 
-	// 2. Verify QR signature
-	const payload = ticketUtils.verifyQrToken(qrToken);
+	// 2. Verify signed QR token first; fall back to manual Ticket ID (ticketNumber)
+	const payload = ticketUtils.verifyQrToken(rawCode);
 
-	if (!payload) {
-		await prisma.checkInLog.create({
-			data: {
-				eventId,
-				checkedInById,
-				assignmentId,
-				scannedCodeHash,
-				result: "INVALID",
-				note: "Invalid or tampered QR token",
+	let ticket: Awaited<ReturnType<typeof prisma.ticket.findUnique>> = null;
+
+	if (payload) {
+		// 3a. Signed QR token lookup using token hash
+		const matchedTicket = await prisma.ticket.findUnique({
+			where: {
+				qrTokenHash: scannedCodeHash,
 			},
 		});
 
-		return {
-			status: "INVALID",
-			message: "Invalid or fake QR code",
-		};
-	}
+		if (!matchedTicket || matchedTicket.id !== payload.ticketId) {
+			await prisma.checkInLog.create({
+				data: {
+					eventId,
+					checkedInById,
+					assignmentId,
+					scannedCodeHash,
+					result: "INVALID",
+					note: "Ticket not found",
+				},
+			});
 
-	// 3. Find ticket using token hash
-	const ticket = await prisma.ticket.findUnique({
-		where: {
-			qrTokenHash: scannedCodeHash,
-		},
-	});
+			return {
+				status: "INVALID",
+				message: "Ticket not found",
+			};
+		}
 
-	if (!ticket || ticket.id !== payload.ticketId) {
-		await prisma.checkInLog.create({
-			data: {
-				eventId,
-				checkedInById,
-				assignmentId,
-				scannedCodeHash,
-				result: "INVALID",
-				note: "Ticket not found",
+		ticket = matchedTicket;
+	} else {
+		// 3b. Manual Ticket ID (e.g. TKT-2026-XXXXXXXX) fallback lookup
+		const manualTicket = await prisma.ticket.findUnique({
+			where: {
+				ticketNumber: rawCode.toUpperCase(),
 			},
 		});
 
-		return {
-			status: "INVALID",
-			message: "Ticket not found",
-		};
+		if (!manualTicket) {
+			await prisma.checkInLog.create({
+				data: {
+					eventId,
+					checkedInById,
+					assignmentId,
+					scannedCodeHash,
+					result: "INVALID",
+					note: "Invalid QR token or ticket number",
+				},
+			});
+
+			return {
+				status: "INVALID",
+				message: "Invalid or fake QR code",
+			};
+		}
+
+		ticket = manualTicket;
 	}
 
 	// 4. Check event mismatch
-	if (ticket.eventId !== eventId || payload.eventId !== eventId) {
+	if (ticket.eventId !== eventId || (payload && payload.eventId !== eventId)) {
 		await prisma.checkInLog.create({
 			data: {
 				eventId,
@@ -141,7 +157,7 @@ const verifyAndCheckInTicket = async ({
 		};
 	}
 
-	// 5. Check cancelled ticket
+	// 5. Check cancelled / refunded ticket
 	if (ticket.status === "CANCELLED") {
 		await prisma.checkInLog.create({
 			data: {
@@ -158,6 +174,25 @@ const verifyAndCheckInTicket = async ({
 		return {
 			status: "CANCELLED",
 			message: "This ticket has been cancelled",
+		};
+	}
+
+	if (ticket.status === "REFUNDED") {
+		await prisma.checkInLog.create({
+			data: {
+				eventId,
+				ticketId: ticket.id,
+				checkedInById,
+				assignmentId,
+				scannedCodeHash,
+				result: "REFUNDED",
+				note: "Ticket has been refunded",
+			},
+		});
+
+		return {
+			status: "REFUNDED",
+			message: "This ticket has been refunded",
 		};
 	}
 
