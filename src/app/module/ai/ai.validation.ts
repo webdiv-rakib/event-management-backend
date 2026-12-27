@@ -16,7 +16,7 @@ const generateDescriptionZodSchema = z.object({
 		.trim()
 		.refine(
 			(value) => !isNaN(new Date(value).getTime()),
-			"Date must be a valid date string"
+			"Date must be a valid date string",
 		)
 		.max(50, "Date must be at most 50 characters"),
 	location: z

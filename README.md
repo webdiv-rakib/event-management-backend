@@ -1,5 +1,6 @@
 # EventSphere Backend API Contract
 
+
 Express 5, TypeScript, Prisma 7, PostgreSQL, Redis, Zod, and optional integrations for EventSphere.
 
 > **Contract status:** This document distinguishes currently implemented HTTP APIs from planned APIs. Planned paths are proposed resource contracts based on the Prisma domain model and the BE-03 scope. The repository does not contain BE-02 or BE-04 through BE-20 documents, so those proposed paths and fields require team confirmation.

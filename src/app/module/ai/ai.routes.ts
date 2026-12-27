@@ -12,10 +12,10 @@ const router = Router();
 // POST /ai/generate-description
 // Authorization: User must be authenticated with ORGANIZER role
 router.post(
-  "/generate-description",
-  auth(Role.ORGANIZER),
-  validateRequest(AiValidation.generateDescriptionZodSchema),
-  catchAsync(aiService.generateDescription as any),
+	"/generate-description",
+	auth(Role.ORGANIZER),
+	validateRequest(AiValidation.generateDescriptionZodSchema),
+	catchAsync(aiService.generateDescription as any),
 );
 
 // Feature 2: AI Post-Event Feedback Summarizer
@@ -23,10 +23,10 @@ router.post(
 // Authorization: User must be authenticated with ORGANIZER role
 // Verifies that the requested event belongs to the authenticated organizer
 router.post(
-  "/summarize-feedback/:eventId",
-  auth(Role.ORGANIZER),
-  validateRequest(AiValidation.summarizeFeedbackZodSchema),
-  catchAsync(aiService.summarizeFeedback as any),
+	"/summarize-feedback/:eventId",
+	auth(Role.ORGANIZER),
+	validateRequest(AiValidation.summarizeFeedbackZodSchema),
+	catchAsync(aiService.summarizeFeedback as any),
 );
 
 export const aiRoutes = router;

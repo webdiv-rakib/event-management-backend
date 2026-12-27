@@ -170,10 +170,7 @@ const createTicketType = async (
 		const min = payload.minPerBooking ?? 1;
 		const max =
 			payload.maxPerBooking ??
-			Math.min(
-				Math.max(DEFAULT_MAX_PER_BOOKING, min),
-				payload.totalQuantity,
-			);
+			Math.min(Math.max(DEFAULT_MAX_PER_BOOKING, min), payload.totalQuantity);
 		assertBookingLimits(min, max, payload.totalQuantity);
 
 		const saleStartsAt = toDate(payload.saleStartsAt) ?? null;

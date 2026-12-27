@@ -12,18 +12,17 @@ import httpStatus from "http-status";
  * Generates an event description using only the provided information.
  * Never invents dates, venues, speakers, or event activities.
  */
-const generateEventDescription = (
-	request: {
-		title: string;
-		category: string;
-		date: string;
-		location: string;
-		highlights: string[];
-		targetAudience: string;
-		tone: string;
-	}
-): string => {
-	const { title, category, date, location, highlights, targetAudience, tone } = request;
+const generateEventDescription = (request: {
+	title: string;
+	category: string;
+	date: string;
+	location: string;
+	highlights: string[];
+	targetAudience: string;
+	tone: string;
+}): string => {
+	const { title, category, date, location, highlights, targetAudience, tone } =
+		request;
 
 	// Build a professional description using only provided information
 	const highlightsStr = highlights.join(", ");
@@ -53,7 +52,7 @@ const generateEventDescription = (
 const summarizeEventFeedback = async (
 	eventId: string,
 	authUserRole: Role,
-	authUserId: string
+	authUserId: string,
 ) => {
 	// 1. Validate event exists
 	const event = await prisma.event.findUnique({
@@ -62,10 +61,7 @@ const summarizeEventFeedback = async (
 	});
 
 	if (!event) {
-		throw new AppError(
-			httpStatus.NOT_FOUND,
-			"Event not found"
-		);
+		throw new AppError(httpStatus.NOT_FOUND, "Event not found");
 	}
 
 	// 2. Verify organizer ownership - only organizer or admin/super_admin can access
@@ -73,39 +69,40 @@ const summarizeEventFeedback = async (
 		if (authUserRole !== Role.ADMIN && authUserRole !== Role.SUPER_ADMIN) {
 			throw new AppError(
 				httpStatus.FORBIDDEN,
-				"You are not authorized to access this event's feedback"
+				"You are not authorized to access this event's feedback",
 			);
 		}
 	}
 
 	// 3. Fetch only APPROVED reviews
-	const [approvedReviews, totalReviewsResult, averageResult] = await Promise.all([
-		prisma.review.findMany({
-			where: {
-				eventId,
-				status: "APPROVED" as const,
-			},
-			select: {
-				rating: true,
-				comment: true,
-			},
-		}),
-		prisma.review.count({
-			where: {
-				eventId,
-				status: "APPROVED" as const,
-			},
-		}),
-		prisma.review.aggregate({
-			where: {
-				eventId,
-				status: "APPROVED" as const,
-			},
-			_avg: {
-				rating: true,
-			},
-		}),
-	]);
+	const [approvedReviews, totalReviewsResult, averageResult] =
+		await Promise.all([
+			prisma.review.findMany({
+				where: {
+					eventId,
+					status: "APPROVED" as const,
+				},
+				select: {
+					rating: true,
+					comment: true,
+				},
+			}),
+			prisma.review.count({
+				where: {
+					eventId,
+					status: "APPROVED" as const,
+				},
+			}),
+			prisma.review.aggregate({
+				where: {
+					eventId,
+					status: "APPROVED" as const,
+				},
+				_avg: {
+					rating: true,
+				},
+			}),
+		]);
 
 	const totalReviews = totalReviewsResult as number;
 	const averageRating = averageResult._avg.rating ?? 0;
@@ -132,14 +129,14 @@ const summarizeEventFeedback = async (
 			...highRated
 				.map((r) => r.comment ?? "")
 				.filter((c): c is string => !!c && c.trim().length > 0)
-				.slice(0, 3)
+				.slice(0, 3),
 		);
 
 		negativeFeedback.push(
 			...lowRated
 				.map((r) => r.comment ?? "")
 				.filter((c): c is string => !!c && c.trim().length > 0)
-				.slice(0, 3)
+				.slice(0, 3),
 		);
 	}
 
@@ -161,7 +158,7 @@ const summarizeEventFeedback = async (
 			totalReviews,
 			positiveFeedback,
 			negativeFeedback,
-			[]
+			[],
 		);
 	}
 
@@ -178,15 +175,13 @@ const summarizeEventFeedback = async (
 /**
  * Calls the OpenRouter AI provider to generate a feedback summary.
  */
-async function generateAIFeedbackSummary(
-	reviewData: {
-		averageRating: number;
-		totalReviews: number;
-		positiveCount: number;
-		negativeCount: number;
-		comments: string[];
-	}
-): Promise<string> {
+async function generateAIFeedbackSummary(reviewData: {
+	averageRating: number;
+	totalReviews: number;
+	positiveCount: number;
+	negativeCount: number;
+	comments: string[];
+}): Promise<string> {
 	// Check if API key is configured
 	const apiKey = process.env.OPENROUTER_API_KEY;
 	if (!apiKey) {
@@ -197,18 +192,14 @@ async function generateAIFeedbackSummary(
 			reviewData.positiveCount > 0
 				? ["Participants praised the event experience."]
 				: [],
-			reviewData.negativeCount > 0
-				? ["Some attendees had concerns."]
-				: [],
-			[]
+			reviewData.negativeCount > 0 ? ["Some attendees had concerns."] : [],
+			[],
 		);
 	}
 
 	const model = process.env.OPENROUTER_MODEL || "openrouter/free";
 
-	const commentsText = reviewData.comments
-		.map((c) => `- "${c}"`)
-		.join("\n");
+	const commentsText = reviewData.comments.map((c) => `- "${c}"`).join("\n");
 
 	const prompt = `
 You are an event feedback summarizer. Based on the following review data, generate a concise, meaningful summary in JSON format.
@@ -254,12 +245,10 @@ Do not include any other text, explanations, or formatting. The response must be
 				},
 				body: JSON.stringify({
 					model,
-					messages: [
-						{ role: "user", content: prompt }
-					],
+					messages: [{ role: "user", content: prompt }],
 				}),
 				signal: controller.signal,
-			}
+			},
 		);
 
 		// Clear timeout since we got a response
@@ -325,7 +314,7 @@ function generateDeterministicSummary(
 	totalReviews: number,
 	positiveFeedback: string[],
 	negativeFeedback: string[],
-	suggestions: string[]
+	suggestions: string[],
 ): string {
 	// Always include deterministic statistics
 	let summary = `Based on ${totalReviews} ${
@@ -337,41 +326,42 @@ function generateDeterministicSummary(
 		const negCount = negativeFeedback.filter((f) => f && f.trim()).length;
 
 		if (posCount > 0 && negCount > 0) {
+			summary += `Attendees enjoyed `;
 			summary +=
-				`Attendees enjoyed `;
-			summary += positiveFeedback
-				.filter((f) => f && f.trim())
-				.slice(0, 2)
-				.join(", ") || "positive aspects";
+				positiveFeedback
+					.filter((f) => f && f.trim())
+					.slice(0, 2)
+					.join(", ") || "positive aspects";
 			summary += `. However, ${negCount} ${
 				negCount === 1 ? "concern" : "concerns"
 			} were raised regarding `;
-			summary += negativeFeedback
-				.filter((f) => f && f.trim())
-				.slice(0, 2)
-				.join(" and ") || "no significant issues";
+			summary +=
+				negativeFeedback
+					.filter((f) => f && f.trim())
+					.slice(0, 2)
+					.join(" and ") || "no significant issues";
 			summary += `. `;
 		} else if (posCount > 0) {
-			summary +=
-				`Attendees ${positiveFeedback
+			summary += `Attendees ${
+				positiveFeedback
 					.filter((f) => f && f.trim())
 					.slice(0, 2)
-					.join(" ") || "enjoyed"} the event. `;
+					.join(" ") || "enjoyed"
+			} the event. `;
 		} else if (negCount > 0) {
-			summary +=
-				`Attendees ${negativeFeedback
+			summary += `Attendees ${
+				negativeFeedback
 					.filter((f) => f && f.trim())
 					.slice(0, 2)
-					.join(" ") || "had concerns about"} the event. `;
+					.join(" ") || "had concerns about"
+			} the event. `;
 		}
 	}
 
 	// Add suggestions if available
 	if (suggestions.length > 0) {
 		summary +=
-			"Suggestions include: " +
-			suggestions.slice(0, 3).join(", ") +
-			". ";
+			"Suggestions include: " + suggestions.slice(0, 3).join(", ") + ". ";
 	}
 
 	return summary.trim();
@@ -384,67 +374,62 @@ export const aiService = {
 	/**
 	 * Generate an event description
 	 */
-	generateDescription: catchAsync(
-		async (req: Request, res: Response) => {
-			// Validate request body
-			const validationResult = AiValidation.generateDescriptionZodSchema.safeParse(
-				req.body
-			);
+	generateDescription: catchAsync(async (req: Request, res: Response) => {
+		// Validate request body
+		const validationResult =
+			AiValidation.generateDescriptionZodSchema.safeParse(req.body);
 
-			if (!validationResult.success) {
-				const errorMessage =
-					validationResult.error.issues[0]?.message || "Invalid input";
-				throw new AppError(httpStatus.BAD_REQUEST, errorMessage);
-			}
-
-			const requestData = validationResult.data;
-
-			// Generate description using only provided information
-			const description = generateEventDescription(requestData);
-
-			sendResponse(res, {
-				statusCode: httpStatus.OK,
-				success: true,
-				message: "Event description generated successfully",
-				data: { description },
-			});
+		if (!validationResult.success) {
+			const errorMessage =
+				validationResult.error.issues[0]?.message || "Invalid input";
+			throw new AppError(httpStatus.BAD_REQUEST, errorMessage);
 		}
-	),
+
+		const requestData = validationResult.data;
+
+		// Generate description using only provided information
+		const description = generateEventDescription(requestData);
+
+		sendResponse(res, {
+			statusCode: httpStatus.OK,
+			success: true,
+			message: "Event description generated successfully",
+			data: { description },
+		});
+	}),
 
 	/**
 	 * Summarize feedback for an event
 	 */
-	summarizeFeedback: catchAsync(
-		async (req: Request, res: Response) => {
-			// Validate eventId parameter
-			const validationResult = AiValidation.summarizeFeedbackZodSchema.safeParse({
-				eventId: req.params.eventId,
-			});
+	summarizeFeedback: catchAsync(async (req: Request, res: Response) => {
+		// Validate eventId parameter
+		const validationResult = AiValidation.summarizeFeedbackZodSchema.safeParse({
+			eventId: req.params.eventId,
+		});
 
-			if (!validationResult.success) {
-				const errorMessage =
-					validationResult.error.issues[0]?.message || "Invalid event ID";
-				throw new AppError(httpStatus.BAD_REQUEST, errorMessage);
-			}
-
-			const eventId = validationResult.data.eventId;
-
-			// Get authenticated user from request (set by auth middleware)
-			const authUser = req.user as { role: Role; userId: string };
-
-			// Summarize feedback with organizer verification
-			const result = await summarizeEventFeedback(
-				eventId,
-				authUser.role,
-				authUser.userId
-			);
-
-			sendResponse(res, {
-				statusCode: httpStatus.OK,
-				success: true,
-				message: "Feedback summarized successfully",
-				data: result,
-			});
+		if (!validationResult.success) {
+			const errorMessage =
+				validationResult.error.issues[0]?.message || "Invalid event ID";
+			throw new AppError(httpStatus.BAD_REQUEST, errorMessage);
 		}
-	),
+
+		const eventId = validationResult.data.eventId;
+
+		// Get authenticated user from request (set by auth middleware)
+		const authUser = req.user as { role: Role; userId: string };
+
+		// Summarize feedback with organizer verification
+		const result = await summarizeEventFeedback(
+			eventId,
+			authUser.role,
+			authUser.userId,
+		);
+
+		sendResponse(res, {
+			statusCode: httpStatus.OK,
+			success: true,
+			message: "Feedback summarized successfully",
+			data: result,
+		});
+	}),
 };

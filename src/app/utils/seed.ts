@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import bcrypt from "bcryptjs";
 import {
 	AuthProvider,
@@ -38,10 +39,7 @@ const seedUserByRole = async ({
 		return;
 	}
 
-	const hashedPassword = await bcrypt.hash(
-		password,
-		config.bcrypt_salt_rounds
-	);
+	const hashedPassword = await bcrypt.hash(password, config.bcrypt_salt_rounds);
 
 	await prisma.user.create({
 		data: {
@@ -212,8 +210,14 @@ export const seedDemoPromoCode = async (event: {
 	organizationId: string | null;
 	startAt: Date;
 }) => {
+	if (!event.organizationId) {
+		throw new Error(
+			"Cannot seed promo code: Demo event must belong to an organization.",
+		);
+	}
+
 	const data = {
-		organizationId: event.organizationId!,
+		organizationId: event.organizationId,
 		eventId: event.id,
 		status: "ACTIVE" as const,
 		startsAt: new Date(),
@@ -244,9 +248,10 @@ export const seedDemoPromoCode = async (event: {
 // Demo Published Event
 // ------------------------------------
 
-export const seedDemoEvent = async (organization: { id: string; ownerId: string }) => {
-
-
+export const seedDemoEvent = async (organization: {
+	id: string;
+	ownerId: string;
+}) => {
 	const category = await prisma.eventCategory.findUnique({
 		where: {
 			slug: "technology",
@@ -272,9 +277,12 @@ export const seedDemoEvent = async (organization: { id: string; ownerId: string 
 			organizerId: organization.ownerId,
 			organizationId: organization.id,
 			categoryId: category.id,
+			startAt,
+			endAt,
 			status: EventStatus.PUBLISHED,
 			visibility: EventVisibility.PUBLIC,
 			publishedAt: new Date(),
+			capacity: 200,
 		},
 		create: {
 			organizerId: organization.ownerId,
@@ -307,7 +315,10 @@ export const seedDemoEvent = async (organization: { id: string; ownerId: string 
 	return event;
 };
 
-export const seedDemoTicketTypes = async (event: { id: string; startAt: Date }) => {
+export const seedDemoTicketTypes = async (event: {
+	id: string;
+	startAt: Date;
+}) => {
 	const ticketTypes = [
 		{ name: "Regular", price: 500, totalQuantity: 150, maxPerBooking: 5 },
 		{ name: "VIP", price: 1500, totalQuantity: 50, maxPerBooking: 2 },
@@ -337,7 +348,10 @@ export const seedDemoTicketTypes = async (event: { id: string; startAt: Date }) 
 	return result;
 };
 
-export const seedDemoBooking = async (eventId: string, ticketTypeId: string) => {
+export const seedDemoBooking = async (
+	eventId: string,
+	ticketTypeId: string,
+) => {
 	const email = config.user_email?.trim().toLowerCase();
 	if (!email) return;
 
@@ -358,22 +372,28 @@ export const seedDemoBooking = async (eventId: string, ticketTypeId: string) => 
 // ------------------------------------
 
 const runSeed = async () => {
-    await seedDefaultAccounts();
-    await seedEventCategories();
-    const organization = await seedDemoOrganization();
-    const event = await seedDemoEvent(organization);
-    const [regular] = await seedDemoTicketTypes(event);
-    await seedDemoPromoCode(event);
-    await seedDemoBooking(event.id, regular!.id);
+	await seedDefaultAccounts();
+	await seedEventCategories();
+	const organization = await seedDemoOrganization();
+	const event = await seedDemoEvent(organization);
+	await seedDemoTicketTypes(event);
+	await seedDemoPromoCode(event);
 
-    console.log("All seed operations completed successfully.");
+	console.log("All seed operations completed successfully.");
 };
 
-runSeed()
-	.catch((error) => {
-		console.error("Seed failed:", error);
-		process.exitCode = 1;
-	})
-	.finally(async () => {
-		await prisma.$disconnect();
-	});
+// server.ts imports this file, so run the demo seed only through "npm run seed:demo".
+const isDirectRun =
+	Boolean(process.argv[1]) &&
+	import.meta.url === pathToFileURL(process.argv[1] as string).href;
+
+if (isDirectRun) {
+	runSeed()
+		.catch((error) => {
+			console.error("Seed failed:", error);
+			process.exitCode = 1;
+		})
+		.finally(async () => {
+			await prisma.$disconnect();
+		});
+}

@@ -6,6 +6,7 @@ import { sendResponse } from "../../utils/sendResponse";
 import type {
 	CreateEventPayload,
 	MyEventsQuery,
+	PublicEventsQuery,
 	UpdateEventPayload,
 } from "./event.interface";
 import { EventService } from "./event.service";
@@ -79,10 +80,24 @@ const getPublicEvent = catchAsync(async (req: Request, res: Response) => {
 	});
 });
 
+const getPublicEvents = catchAsync(async (req: Request, res: Response) => {
+	const result = await EventService.getPublicEvents(
+		req.validatedQuery as unknown as PublicEventsQuery,
+	);
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Events retrieved successfully",
+		data: result.events,
+		meta: result.meta,
+	});
+});
+
 export const EventController = {
 	createEvent,
 	updateEvent,
 	deleteEvent,
 	getMyEvents,
 	getPublicEvent,
+	getPublicEvents,
 };

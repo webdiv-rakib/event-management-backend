@@ -15,6 +15,50 @@ const optionalUrlSchema = z
 	.url("A valid HTTPS or HTTP URL is required")
 	.max(2048)
 	.optional();
+const queryDateSchema = z.union([
+	z.iso.date(),
+	z.iso.datetime({ offset: true, local: false }),
+]);
+const categoryQuerySchema = z
+	.string()
+	.trim()
+	.min(1)
+	.max(120)
+	.refine(
+		(value) =>
+			z.uuid().safeParse(value).success ||
+			/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value),
+		"Category must be a UUID or a valid category slug",
+	);
+const priceQuerySchema = z
+	.string()
+	.trim()
+	.regex(/^\d+(?:\.\d+)?$/, "Price must be a non-negative number")
+	.transform(Number)
+	.pipe(
+		z
+			.number()
+			.finite()
+			.min(0)
+			.max(9999999999.99, "Price is outside the supported range"),
+	);
+const positiveIntegerQuerySchema = (defaultValue: number, max: number) =>
+	z
+		.string()
+		.regex(/^[1-9]\d*$/, "Value must be a positive integer")
+		.transform(Number)
+		.pipe(z.number().int().min(1).max(max))
+		.default(defaultValue);
+
+const isDateOnly = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+const inclusiveDateEnd = (value: string) => {
+	if (!isDateOnly(value)) {
+		return new Date(value).getTime();
+	}
+	const end = new Date(`${value}T00:00:00.000Z`);
+	end.setUTCDate(end.getUTCDate() + 1);
+	return end.getTime() - 1;
+};
 
 const EventIdParamsZodSchema = z
 	.object({
@@ -50,11 +94,19 @@ const locationRefine = (value: {
 	venueName?: string;
 	address?: string;
 	onlineUrl?: string;
-}) => {
-	if (value.format === EventFormat.ONLINE) {
-		return Boolean(value.onlineUrl);
+}) => !getEventLocationError(value.format, value.venueName, value.onlineUrl);
+
+export const getEventLocationError = (
+	format: EventFormat,
+	venueName?: string | null,
+	onlineUrl?: string | null,
+) => {
+	if (format === EventFormat.ONLINE) {
+		return onlineUrl ? undefined : "Online events require an onlineUrl";
 	}
-	return Boolean(value.venueName);
+	return venueName
+		? undefined
+		: "Physical and hybrid events require a venueName";
 };
 
 export const CreateEventZodSchema = z
@@ -136,9 +188,51 @@ export const MyEventsQueryZodSchema = z
 	})
 	.strict();
 
+const PublicEventsQueryZodSchema = z
+	.object({
+		search: z.string().trim().min(1).max(200).optional(),
+		category: categoryQuerySchema.optional(),
+		from: queryDateSchema.optional(),
+		to: queryDateSchema.optional(),
+		minPrice: priceQuerySchema.optional(),
+		maxPrice: priceQuerySchema.optional(),
+		type: z.enum(["free", "paid"]).optional(),
+		sort: z
+			.enum(["date", "price_asc", "price_desc", "popular"])
+			.default("date"),
+		page: positiveIntegerQuerySchema(1, 1000000),
+		limit: positiveIntegerQuerySchema(10, 100),
+	})
+	.strict()
+	.superRefine((query, ctx) => {
+		if (
+			query.from &&
+			query.to &&
+			new Date(query.from).getTime() > inclusiveDateEnd(query.to)
+		) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["from"],
+				message: "from must be earlier than or equal to to",
+			});
+		}
+		if (
+			query.minPrice !== undefined &&
+			query.maxPrice !== undefined &&
+			query.minPrice > query.maxPrice
+		) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["minPrice"],
+				message: "minPrice must be less than or equal to maxPrice",
+			});
+		}
+	});
+
 export const EventValidation = {
 	EventIdParamsZodSchema,
 	CreateEventZodSchema,
 	UpdateEventZodSchema,
 	MyEventsQueryZodSchema,
+	PublicEventsQueryZodSchema,
 };

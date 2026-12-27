@@ -61,6 +61,7 @@ enum EventFormat {
 enum EventStatus {
   DRAFT
   PENDING_APPROVAL
+  APPROVED
   PUBLISHED
   REJECTED
   CANCELLED
