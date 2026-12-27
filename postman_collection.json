@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "4d8e5b41-c1b0-4a92-b1d2-02d59e8c9411",
     "name": "Event Sphere - Event Management Backend",
-    "description": "Postman collection for EventSphere Backend (current codebase).\n\nBase URL: {{baseUrl}}/api/v1\n\nAuthentication:\n- Login and registration verification set HTTP-only accessToken and refreshToken cookies.\n- Protected routes accept the cookie or Authorization: Bearer {{accessToken}}.\n- Send credentials/cookies when testing from a browser client.\n\nRoles: SUPER_ADMIN, ADMIN, ORGANIZER, ATTENDEE, EVENT_STAFF.\nUser statuses: ACTIVE, BLOCKED, INACTIVE, SUSPENDED, DELETED.\n\nStandard success and error envelopes follow the current README contract.",
+    "description": "Postman collection for EventSphere Backend (current codebase).\n\nBase URL: {{baseUrl}}/api/v1\n\nAuthentication:\n- Login and registration verification set HTTP-only accessToken and refreshToken cookies; tokens are not returned in the response JSON.\n- Protected routes accept the cookie or Authorization: Bearer {{accessToken}}.\n- Keep Postman's cookie jar enabled, or select an environment to store bearer tokens.\n- Send credentials/cookies when testing from a browser client.\n\nRoles: SUPER_ADMIN, ADMIN, ORGANIZER, ATTENDEE, EVENT_STAFF.\nUser statuses: ACTIVE, BLOCKED, INACTIVE, SUSPENDED, DELETED.\n\nStandard success and error envelopes follow the current README contract.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "54993822",
     "_collection_link": "https://go.postman.co/collection/54993822-4d8e5b41-c1b0-4a92-b1d2-02d59e8c9411?source=collection_link"
@@ -266,7 +266,7 @@
                 "verify-email"
               ]
             },
-            "description": "Public. Verifies OTP, creates user, sets accessToken+refreshToken cookies, returns tokens and user. imageUrl and imagePublicId are null until a profile image is uploaded."
+            "description": "Public. Verifies OTP, creates user, and sets HTTP-only accessToken and refreshToken cookies. The response returns the user; imageUrl and imagePublicId are null until a profile image is uploaded."
           },
           "response": [
             {
@@ -292,7 +292,7 @@
               "_postman_previewlanguage": "json",
               "header": [],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Email verified and account registered successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phone\": \"+8801700000000\",\n      \"role\": \"ATTENDEE\",\n      \"status\": \"ACTIVE\",\n      \"emailVerified\": true,\n      \"imageUrl\": null,\n      \"imagePublicId\": null,\n      \"isDeleted\": false,\n      \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n      \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n    },\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Email verified and account registered successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phone\": \"+8801700000000\",\n      \"role\": \"ATTENDEE\",\n      \"status\": \"ACTIVE\",\n      \"emailVerified\": true,\n      \"imageUrl\": null,\n      \"imagePublicId\": null,\n      \"isDeleted\": false,\n      \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n      \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n    }\n  }\n}"
             }
           ]
         },
@@ -330,7 +330,7 @@
                 "login"
               ]
             },
-            "description": "Public. Sets accessToken+refreshToken cookies and returns tokens + basic user."
+            "description": "Public. Sets HTTP-only accessToken and refreshToken cookies and returns the basic user in the response JSON."
           },
           "event": [
             {
@@ -340,14 +340,19 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "  const body = pm.response.json();",
-                  "  if (body.data && body.data.accessToken) {",
-                  "    pm.collectionVariables.set(\"accessToken\", body.data.accessToken);",
-                  "  }",
-                  "  if (body.data && body.data.refreshToken) {",
-                  "    pm.collectionVariables.set(\"refreshToken\", body.data.refreshToken);",
-                  "  }",
                   "  if (body.data && body.data.user && body.data.user.id) {",
                   "    pm.collectionVariables.set(\"userId\", body.data.user.id);",
+                  "  }",
+                  "  const cookieHeaders = pm.response.headers.all().filter((header) => header.key.toLowerCase() === \"set-cookie\");",
+                  "  for (const header of cookieHeaders) {",
+                  "    const cookie = header.value.split(\";\", 1)[0];",
+                  "    const separator = cookie.indexOf(\"=\");",
+                  "    if (separator < 0) continue;",
+                  "    const name = cookie.slice(0, separator).trim();",
+                  "    const value = cookie.slice(separator + 1).trim();",
+                  "    if (pm.environment.name && (name === \"accessToken\" || name === \"refreshToken\")) {",
+                  "      pm.environment.set(name, value);",
+                  "    }",
                   "  }",
                   "}",
                   "pm.test(\"login returns HTTP 200\", function () { pm.response.to.have.status(200); });"
@@ -379,7 +384,7 @@
               "_postman_previewlanguage": "json",
               "header": [],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User logged in successfully\",\n  \"data\": {\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\",\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": null\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User logged in successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": null\n    }\n  }\n}"
             }
           ]
         },
@@ -443,7 +448,7 @@
               "_postman_previewlanguage": "json",
               "header": [],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User logged in successfully\",\n  \"data\": {\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\",\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": \"https://...\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User logged in successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": \"https://...\"\n    }\n  }\n}"
             }
           ]
         },
@@ -481,7 +486,7 @@
                 "refresh-token"
               ]
             },
-            "description": "Public. Reads refreshToken from cookie or request body. Sets new auth cookies and returns new tokens."
+            "description": "Public. Reads refreshToken from cookie or request body, sets refreshed auth cookies, and returns user data."
           },
           "response": [
             {
@@ -507,7 +512,7 @@
               "_postman_previewlanguage": "json",
               "header": [],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"New tokens generated successfully\",\n  \"data\": {\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"New tokens generated successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": null\n    }\n  }\n}"
             }
           ]
         },
@@ -977,7 +982,7 @@
                 {
                   "key": "role",
                   "value": "",
-                  "description": "Filter: SUPER_ADMIN | ADMIN | USER"
+                  "description": "Filter: SUPER_ADMIN | ADMIN | ORGANIZER | ATTENDEE | EVENT_STAFF"
                 },
                 {
                   "key": "status",
@@ -1188,7 +1193,7 @@
                 }
               ]
             },
-            "description": "Protected. Roles: SUPER_ADMIN only. Body.role: SUPER_ADMIN | ADMIN | USER."
+            "description": "Protected. Roles: SUPER_ADMIN only. Body.role: SUPER_ADMIN | ADMIN | ORGANIZER | ATTENDEE | EVENT_STAFF."
           },
           "response": [
             {
@@ -1758,6 +1763,347 @@
         }
       ],
       "description": "Event Management API mounted at /api/v1/events"
+    },
+    {
+      "name": "Categories",
+      "description": "Public category discovery plus ADMIN/SUPER_ADMIN category management at /api/v1/categories.",
+      "item": [
+        {
+          "name": "List Active Categories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"active categories return HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test(\"category list includes pagination metadata\", function () {",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    pm.expect(body.meta).to.include.keys(\"page\", \"limit\", \"total\", \"totalPages\");",
+                  "});",
+                  "if (body.data && body.data.length > 0) {",
+                  "    pm.collectionVariables.set(\"categoryId\", body.data[0].id);",
+                  "    pm.collectionVariables.set(\"categorySlug\", body.data[0].slug);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories?page=1&limit=10&sort=sortOrder_asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "sort",
+                  "value": "sortOrder_asc"
+                }
+              ]
+            },
+            "description": "Public. Lists active categories; supports page, limit, search, and sort."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Category by Slug",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categorySlug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories",
+                "{{categorySlug}}"
+              ]
+            },
+            "description": "Public. Returns an active category by slug; run List Active Categories first to set categorySlug."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"category is created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "if (body.data) {",
+                  "    pm.collectionVariables.set(\"categoryId\", body.data.id);",
+                  "    pm.collectionVariables.set(\"categorySlug\", body.data.slug);",
+                  "    pm.collectionVariables.set(\"categoryName\", body.data.name);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Category {{$guid}}\",\n  \"description\": \"Category created from the EventSphere Postman collection.\",\n  \"imageUrl\": \"https://example.com/category.jpg\",\n  \"sortOrder\": 99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories"
+              ]
+            },
+            "description": "Protected: ADMIN or SUPER_ADMIN. Slug is generated from the name. Saves categoryId and categorySlug for later requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"category is updated\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "if (body.data) {",
+                  "    pm.collectionVariables.set(\"categoryId\", body.data.id);",
+                  "    pm.collectionVariables.set(\"categorySlug\", body.data.slug);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Postman Category {{$guid}}\",\n  \"description\": \"Updated from the EventSphere Postman collection.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories",
+                "{{categoryId}}"
+              ]
+            },
+            "description": "Protected: ADMIN or SUPER_ADMIN. Updating the name also regenerates the slug unless a slug is supplied."
+          },
+          "response": []
+        },
+        {
+          "name": "Deactivate Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"category is deactivated\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.isActive).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories",
+                "{{categoryId}}",
+                "status"
+              ]
+            },
+            "description": "Protected: ADMIN or SUPER_ADMIN. Deactivated categories are hidden from public category and event discovery."
+          },
+          "response": []
+        },
+        {
+          "name": "Reactivate Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"category is reactivated\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.isActive).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories",
+                "{{categoryId}}",
+                "status"
+              ]
+            },
+            "description": "Protected: ADMIN or SUPER_ADMIN. Reactivate before deleting if the category is only a temporary test category."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"unreferenced category is deleted\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories",
+                "{{categoryId}}"
+              ]
+            },
+            "description": "Protected: ADMIN or SUPER_ADMIN. Only succeeds when no events reference the category."
+          },
+          "response": []
+        }
+      ]
     },
     {
       "name": "tickets",
@@ -3776,6 +4122,14 @@
     },
     {
       "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "categorySlug",
+      "value": ""
+    },
+    {
+      "key": "categoryName",
       "value": ""
     }
   ]

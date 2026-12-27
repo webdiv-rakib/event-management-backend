@@ -85,6 +85,7 @@ const originalDescriptors = {
 	user: Object.getOwnPropertyDescriptor(prisma, "user"),
 	payment: Object.getOwnPropertyDescriptor(prisma, "payment"),
 	paymentWebhook: Object.getOwnPropertyDescriptor(prisma, "paymentWebhook"),
+	ticketType: Object.getOwnPropertyDescriptor(prisma, "ticketType"),
 	$transaction: Object.getOwnPropertyDescriptor(prisma, "$transaction"),
 	fetch: globalThis.fetch,
 };
@@ -120,6 +121,7 @@ describe("BE-19: Ticket PDF, Email, Ownership & Payment Recovery", () => {
 			"user",
 			"payment",
 			"paymentWebhook",
+			"ticketType",
 			"$transaction",
 		] as const) {
 			const desc = originalDescriptors[key];
@@ -529,8 +531,23 @@ describe("BE-19: Ticket PDF, Email, Ownership & Payment Recovery", () => {
 					transactionId: tranId,
 					amount: new Prisma.Decimal("1500.00"),
 					currency: "BDT",
-					booking: { items: [{ quantity: 1 }] },
+					booking: {
+						eventId: "22222222-2222-4222-8222-222222222222",
+						items: [
+							{
+								ticketTypeId: "77777777-7777-4777-8777-777777777777",
+								quantity: 1,
+							},
+						],
+					},
 				}),
+			},
+		});
+
+		Object.defineProperty(prisma, "ticketType", {
+			configurable: true,
+			value: {
+				findMany: async () => [],
 			},
 		});
 
