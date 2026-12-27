@@ -15,12 +15,14 @@ Express 5, TypeScript, Prisma 7, PostgreSQL, Redis, Zod, and optional integratio
 - [Pagination, Filtering, and Sorting](#pagination-filtering-and-sorting)
 - [Implemented Authentication Endpoints](#implemented-authentication-endpoints)
 - [Implemented User Administration Endpoints](#implemented-user-administration-endpoints)
+- [Implemented Event Category Endpoints](#implemented-event-category-endpoints)
 - [Planned API Inventory](#planned-api-inventory)
 - [Domain and Business Contracts](#domain-and-business-contracts)
 - [HTTP Status Reference](#http-status-reference)
 - [Frontend Integration](#frontend-integration)
 - [Missing Requirements and Decisions](#missing-requirements-and-decisions)
 - [Verification and Quality Checks](#verification-and-quality-checks)
+- [Postman Collection](#postman-collection)
 - [Setup](#setup)
 
 ## Project and API Configuration
@@ -47,7 +49,10 @@ The configured backend URL is `BACKEND_URL` (default `http://localhost:5000`). `
 | **Planned** | Domain model exists or task scope requires it, but no HTTP module is mounted |
 | **Needs decision** | No reliable repository requirement or implementation evidence exists |
 
-The only currently mounted API modules are authentication and user administration. Prisma models exist for organizations, events, ticket types, bookings, payments, refunds, tickets, promotions, reviews, notifications, audit logs, and supporting records, but their HTTP endpoints are not implemented.
+Mounted API modules include authentication, user administration, events, event
+categories, ticket types, bookings, payments, refunds, tickets, check-in,
+analytics, reviews, promotions, and admin operations. Other Prisma domain
+models may not yet have HTTP endpoints.
 
 ## Authentication and Authorization
 
@@ -76,9 +81,9 @@ Tokens are delivered only through HTTP-only cookies by the authentication contro
 
 1. **Register:** `POST /api/v1/auth/register` stores a password-hash and OTP session in Redis, then emails an OTP.
 2. **Resend registration OTP:** `POST /api/v1/auth/resend-otp`.
-3. **Verify email:** `POST /api/v1/auth/verify-email` creates the user, sets cookies, and returns tokens and the user.
+3. **Verify email:** `POST /api/v1/auth/verify-email` creates the user, sets cookies, and returns the user.
 4. **Login:** `POST /api/v1/auth/login` validates credentials and sets cookies.
-5. **Refresh:** `POST /api/v1/auth/refresh-token` validates the refresh token and rotates both cookies/tokens.
+5. **Refresh:** `POST /api/v1/auth/refresh-token` validates the refresh token, rotates both cookies, and returns user data.
 6. **Logout:** `POST /api/v1/auth/logout` clears cookies.
 7. **Current user:** `GET /api/v1/auth/profile` or `/me`.
 8. **Forgot/reset:** `POST /api/v1/auth/forgot-password`, then `POST /api/v1/auth/reset-password`.
@@ -253,7 +258,7 @@ Profile image upload accepts JPEG, JPG, PNG, WEBP, and AVIF, uses memory storage
 }
 ```
 
-Do not expose refresh tokens to JavaScript when cookie authentication is used. The current JSON response does include both tokens, so frontend and security teams must explicitly decide whether to keep this behavior.
+Do not expose refresh tokens to JavaScript when cookie authentication is used. Current login, Google login, email-verification, and refresh responses return user data only; access and refresh tokens are delivered through HTTP-only cookies.
 
 ### Authentication errors
 
@@ -345,6 +350,96 @@ Public event details include category, organization, a minimal public organizer 
 
 Deletion is blocked with `409 Conflict` when bookings or issued tickets exist. Use cancellation for events that have transactional history; do not hard-delete financial or ticket history.
 
+## Implemented Event Category Endpoints
+
+All category routes use `/api/v1/categories`.
+
+| Method | Endpoint | Purpose | Authentication |
+|---|---|---|---|
+| `GET` | `/categories` | List active categories | Public |
+| `GET` | `/categories/:slug` | Get an active category by slug | Public |
+| `POST` | `/categories` | Create a category | `ADMIN` or `SUPER_ADMIN` |
+| `PATCH` | `/categories/:id` | Update category fields | `ADMIN` or `SUPER_ADMIN` |
+| `PATCH` | `/categories/:id/status` | Activate or deactivate a category | `ADMIN` or `SUPER_ADMIN` |
+| `DELETE` | `/categories/:id` | Delete an unreferenced category | `ADMIN` or `SUPER_ADMIN` |
+
+### Public category list and detail
+
+`GET /api/v1/categories` accepts `page` (default `1`), `limit` (default `10`,
+maximum `100`), `search` (category name), and `sort` (`sortOrder_asc`,
+`sortOrder_desc`, `name_asc`, `name_desc`, `createdAt_asc`, or
+`createdAt_desc`; default `sortOrder_asc`). Only active categories are
+returned. Each category includes `id`, `name`, `slug`, `description`,
+`imageUrl`, `sortOrder`, and `publishedEventCount`. Paginated responses use
+the standard `meta` object. The count includes only publicly visible published
+events owned by active organizers and organizations.
+
+`GET /api/v1/categories/:slug` returns the same category details for an active
+slug. Missing and inactive categories return `404`.
+
+Example list response:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Categories retrieved successfully",
+  "data": [
+    {
+      "id": "0194a7dc-4b6e-7c5e-8f6a-123456789abc",
+      "name": "Technology",
+      "slug": "technology",
+      "description": "Technology, software and innovation events.",
+      "imageUrl": null,
+      "sortOrder": 1,
+      "publishedEventCount": 4
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "limit": 10,
+    "total": 1,
+    "totalPages": 1
+  }
+}
+```
+
+### Admin category management
+
+Create categories with `POST /api/v1/categories`:
+
+```json
+{
+  "name": "Arts & Culture",
+  "description": "Arts, culture and creative events.",
+  "imageUrl": "https://example.com/categories/arts.jpg",
+  "sortOrder": 7
+}
+```
+
+The slug is generated from the name when omitted. An optional explicit slug
+must be URL-friendly and unique; generated slugs receive a numeric suffix when
+needed. Duplicate names return `409 Conflict`.
+
+`PATCH /api/v1/categories/:id` accepts any non-empty subset of `name`, `slug`,
+`description`, `imageUrl`, and `sortOrder`. Changing the name also updates the
+slug unless an explicit slug is supplied. Send `null` for `description` or
+`imageUrl` to clear either field.
+
+`PATCH /api/v1/categories/:id/status` accepts:
+
+```json
+{ "isActive": false }
+```
+
+Inactive categories are hidden from category listing/detail and public event
+discovery, including event detail lookup. Events cannot be assigned to an
+inactive category.
+
+`DELETE /api/v1/categories/:id` returns `409 Conflict` if any event references
+the category. Deactivate referenced categories instead; the database relation
+uses `ON DELETE RESTRICT` to preserve event history.
+
 ## Planned API Inventory
 
 The following paths are **proposed contracts**, not implemented routes. They intentionally mirror REST resource names and the Prisma domain. Final endpoint names and behavior require BE-04 through BE-20 approval.
@@ -362,10 +457,6 @@ The following paths are **proposed contracts**, not implemented routes. They int
 | `/organizations/:id/members/:memberId` | PATCH | Organization OWNER/MANAGER | membershipRole?, status? |
 | `/organizations/:id/members/:memberId` | DELETE | Organization OWNER/MANAGER | remove membership |
 | `/organizations/:id/status` | PATCH | ADMIN/SUPER_ADMIN | status, approval/rejection data |
-| `/event-categories` | GET | Public | page, limit, search |
-| `/event-categories` | POST | ADMIN/SUPER_ADMIN | name, slug?, description?, imageUrl?, isActive?, sortOrder? |
-| `/event-categories/:id` | PATCH | ADMIN/SUPER_ADMIN | category fields |
-
 ### Events
 
 | Endpoint | Method | Proposed auth/authorization | Request |
@@ -598,16 +689,17 @@ Only a QR-token hash is stored. A scan must validate assignment to the event, ti
 11. AI provider, prompt limits, response status, and failure behavior are not defined.
 12. Notification delivery, Socket.IO events, and payloads are not defined.
 13. Analytics dimensions and response schemas are not defined.
-14. Whether authentication response JSON must continue to expose refresh tokens needs security-team approval.
-15. The role names in the existing Postman collection are stale: the Prisma and route implementation use `ORGANIZER`, `ATTENDEE`, `EVENT_STAFF`, not `USER`.
-16. `422`, `429`, `502`, and cursor pagination are proposals; the current handler does not implement them.
+14. Whether non-browser clients need a JSON bearer-token response requires security-team approval.
+15. `422`, `429`, `502`, and cursor pagination are proposals; the current handler does not implement them.
 
 ## Verification and Quality Checks
 
 Verified from repository source:
 
 - API is mounted at `/api/v1`.
-- Current route modules are auth and users.
+- Mounted route modules include auth, users, events, categories, ticket types,
+  bookings, promo codes, payments, refunds, tickets, check-in, analytics,
+  reviews, admin, and AI.
 - Current success and error envelopes.
 - Zod request fields.
 - JWT and cookie configuration.
@@ -627,8 +719,40 @@ npx prisma validate --schema prisma/schema
 
 The public event discovery endpoint was runtime-tested after seeding, including
 default pagination, search, category and ticket-price filtering, sorting, and
-event details with ticket types. No BE-02 or BE-04 through BE-20 requirements
-were available for comparison.
+event details with ticket types. The category API was also exercised against
+the configured database with Newman: all seven requests in the Categories
+folder succeeded, including create/update, status changes, and deletion.
+
+No BE-02 or BE-04 through BE-20 requirements were available for comparison.
+
+## Postman Collection
+
+Import [`postman_collection.json`](./postman_collection.json) into Postman and
+set `baseUrl` to the backend origin (default `http://localhost:5000`). The
+collection's **Categories** folder contains public list/detail requests and
+admin create/update/activate/deactivate/delete requests.
+
+For a Postman run:
+
+1. Sign in with an active `ADMIN` or `SUPER_ADMIN` account. Keep Postman's
+   cookie jar enabled so the HTTP-only access cookie is sent with protected
+   requests. If an environment is selected, the Login test saves the cookie
+   values there for bearer authentication.
+2. Run **List Active Categories** first to populate `categoryId` and
+   `categorySlug`.
+3. Run **Get Category by Slug**, or run **Create Category**, **Update
+   Category**, **Deactivate Category**, **Reactivate Category**, and **Delete
+   Category** in order. The create request uses a unique name; delete succeeds
+   only while no event references that category.
+
+The category folder can also be run with Newman:
+
+```sh
+npx newman run postman_collection.json --folder Categories \
+  --env-var "accessToken=<ADMIN_ACCESS_TOKEN>"
+```
+
+Do not save real access tokens in the collection file.
 
 ## Setup
 

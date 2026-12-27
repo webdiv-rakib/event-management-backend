@@ -12,9 +12,9 @@ import {
 	UserStatus,
 } from "../../../generated/prisma/enums";
 import { AppError } from "../../errors/AppError";
-import type { IAuthUser } from "../auth/auth.interface";
 import { prisma } from "../../lib/prisma";
 import { slugify } from "../../utils/slug";
+import type { IAuthUser } from "../auth/auth.interface";
 import type {
 	CreateEventPayload,
 	MyEventsQuery,
@@ -718,6 +718,7 @@ const getPublicEvent = async (id: string) => {
 			id,
 			status: EventStatus.PUBLISHED,
 			visibility: "PUBLIC",
+			category: { is: { isActive: true } },
 			organizer: {
 				is: {
 					role: Role.ORGANIZER,
