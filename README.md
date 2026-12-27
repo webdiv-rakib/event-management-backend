@@ -304,6 +304,7 @@ All event routes use `/api/v1/events`.
 | `PATCH` | `/events/:id` | Update an event | Event owner or `ADMIN`/`SUPER_ADMIN` |
 | `DELETE` | `/events/:id` | Delete an eligible event | Event owner or `ADMIN`/`SUPER_ADMIN` |
 | `GET` | `/events/my` | List organizer events | `ORGANIZER`, `ADMIN`, or `SUPER_ADMIN` |
+| `GET` | `/events` | Discover public upcoming events | Public |
 | `GET` | `/events/:id` | Get public event details | Public |
 
 ### Event create and update rules
@@ -320,6 +321,12 @@ All event routes use `/api/v1/events`.
 - Existing additional administrative statuses remain available in the Prisma model for approved moderation workflows, but are not accepted by public create/update payloads.
 
 ### Event list query
+
+`GET /api/v1/events` returns only public, published upcoming events whose
+category, organizer, and organization are active. It defaults to `page=1`,
+`limit=10`, and `sort=date`; search, category, date range, ticket price/type,
+and sorting filters are also supported. Event responses include active ticket
+types and available quantities.
 
 `GET /api/v1/events/my` accepts:
 
@@ -618,7 +625,10 @@ npm run format:check
 npx prisma validate --schema prisma/schema
 ```
 
-No endpoint was runtime-tested. No BE-02 or BE-04 through BE-20 requirements were available for comparison.
+The public event discovery endpoint was runtime-tested after seeding, including
+default pagination, search, category and ticket-price filtering, sorting, and
+event details with ticket types. No BE-02 or BE-04 through BE-20 requirements
+were available for comparison.
 
 ## Setup
 
@@ -629,6 +639,11 @@ No endpoint was runtime-tested. No BE-02 or BE-04 through BE-20 requirements wer
 5. Configure Google OAuth only if Google login is needed.
 6. Install dependencies with `npm install`.
 7. Apply migrations with `npm run prisma:migrate`.
-8. Start with `npm run dev`.
+8. Seed the demo organizer, organization, categories, and 10 upcoming published
+   events with ticket types using `npm run seed:demo`. If `ORGANIZER_EMAIL` is
+   unset, the seed creates a demo-only organizer account without login credentials;
+   configure `ORGANIZER_EMAIL` and `ORGANIZER_PASSWORD` to use a login-enabled
+   organizer instead.
+9. Start with `npm run dev`.
 
 For an existing database, apply committed migrations with `npm run prisma:deploy` before starting the server. This includes `fix_user_image_fields_nullable`, which makes the `users.image_url` and `users.image_public_id` columns nullable and sets `image_public_id` to `VARCHAR(255)`, matching the Prisma schema. Do not use `migrate dev` against production.
