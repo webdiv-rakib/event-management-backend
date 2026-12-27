@@ -9,6 +9,7 @@ import { ticketRoutes } from "../module/ticket/ticket.routes";
 import { PromoCodeRoutes } from "../module/promo-code/promo-code.route";
 import { PaymentRoutes } from "../module/payment/payment.route";
 import { checkinRoutes } from "../module/checkin/checkin.route";
+import { reviewsRoutes } from "../module/reviews/reviews.routes";
 // import { ExampleRoutes } from "../module/_example/example.route";
 
 const router = Router();
@@ -50,6 +51,10 @@ const moduleRoutes = [
   {
     path: "/checkin",
     route: checkinRoutes,
+  },
+  {
+    path: "/events",
+    route: reviewsRoutes,
   },
 
   // Register new modules here:
