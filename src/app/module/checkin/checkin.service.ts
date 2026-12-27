@@ -168,6 +168,8 @@ const verifyAndCheckInTicket = async ({
         id: ticket.id,
         eventId,
         status: "VALID",
+        // No entry while a refund is pending or after it is paid.
+        booking: { status: { in: ["CONFIRMED", "PARTIALLY_REFUNDED"] } },
       },
       data: {
         status: "USED",
@@ -254,7 +256,10 @@ const verifyAndCheckInTicket = async ({
 
     return {
       status: "INVALID",
-      message: "Ticket cannot be checked in",
+      message:
+        latestTicket?.status === "VALID"
+          ? "This booking has a refund request, so the ticket cannot be used"
+          : "Ticket cannot be checked in",
     };
   });
 
