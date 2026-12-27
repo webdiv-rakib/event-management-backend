@@ -11,7 +11,7 @@ import { AdminValidation } from "./admin.validation";
 
 const router = Router();
 
-router.use(verifyToken(), verifyRole(Role.ADMIN));
+router.use(verifyToken(), verifyRole(Role.ADMIN, Role.SUPER_ADMIN));
 
 router.get(
 	"/organizers",
