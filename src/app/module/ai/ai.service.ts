@@ -1,60 +1,277 @@
 import type { Request, Response } from "express";
-import { z } from "zod";
-import { AiValidation } from "./ai.validation";
-import { prisma } from "../../lib/prisma";
+import httpStatus from "http-status";
 import { Role } from "../../../generated/prisma/enums";
 import { AppError } from "../../errors/AppError";
+import { getAuthUser } from "../../middleware/checkAuth";
+import { prisma } from "../../lib/prisma";
 import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
-import httpStatus from "http-status";
+
+interface GenerateDescriptionInput {
+	title: string;
+	category?: string;
+	categoryId?: string;
+	format?: "IN_PERSON" | "ONLINE" | "HYBRID";
+	date?: string;
+	location?: string;
+	highlights?: string[];
+	targetAudience?: string;
+	tone?: string;
+}
+
+interface ParsedFeedbackSummary {
+	summary: string;
+	positiveFeedback: string[];
+	negativeFeedback: string[];
+	suggestions: string[];
+}
+
+function formatEventFormatLabel(format?: string): string {
+	switch (format) {
+		case "ONLINE":
+			return "online";
+		case "HYBRID":
+			return "hybrid (in-person and online)";
+		case "IN_PERSON":
+			return "in-person";
+		default:
+			return "";
+	}
+}
+
+function stripJsonCodeFences(raw: string): string {
+	return raw
+		.trim()
+		.replace(/^```(?:json)?\s*/i, "")
+		.replace(/\s*```$/, "")
+		.trim();
+}
+
+function cleanStringArray(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.map((item) => (typeof item === "string" ? item.trim() : ""))
+		.filter(Boolean);
+}
+
+async function callOpenRouter(prompt: string): Promise<string | null> {
+	const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+	if (!apiKey) return null;
+
+	const model = process.env.OPENROUTER_MODEL?.trim() || "openrouter/free";
+	const baseUrl = (
+		process.env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1"
+	).replace(/\/+$/, "");
+	const timeoutMs = Number.parseInt(process.env.AI_TIMEOUT_MS || "30000", 10);
+
+	const controller = new AbortController();
+	const timeoutId = setTimeout(
+		() => controller.abort(),
+		Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 30000,
+	);
+
+	try {
+		const response = await fetch(`${baseUrl}/chat/completions`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${apiKey}`,
+			},
+			body: JSON.stringify({
+				model,
+				messages: [{ role: "user", content: prompt }],
+			}),
+			signal: controller.signal,
+		});
+
+		if (!response.ok) {
+			return null;
+		}
+
+		const data = (await response.json()) as {
+			choices?: Array<{ message?: { content?: string } }>;
+		};
+		const content = data.choices?.[0]?.message?.content?.trim();
+		return content || null;
+	} catch {
+		return null;
+	} finally {
+		clearTimeout(timeoutId);
+	}
+}
 
 /**
- * Generates an event description using only the provided information.
- * Never invents dates, venues, speakers, or event activities.
+ * Fallback description built strictly from the supplied event details
+ * (never invents fake dates, venues, or speakers).
  */
-const generateEventDescription = (request: {
-	title: string;
-	category: string;
-	date: string;
-	location: string;
-	highlights: string[];
-	targetAudience: string;
-	tone: string;
-}): string => {
-	const { title, category, date, location, highlights, targetAudience, tone } =
-		request;
+function buildFallbackDescription(input: GenerateDescriptionInput): string {
+	const title = input.title.trim();
+	const category = input.category?.trim();
+	const formatLabel = formatEventFormatLabel(input.format);
+	const tone = input.tone?.trim().toLowerCase() || "professional";
+	const highlights = (input.highlights ?? [])
+		.map((h) => h.trim())
+		.filter(Boolean);
 
-	// Build a professional description using only provided information
-	const highlightsStr = highlights.join(", ");
+	const eventKind = [formatLabel, category].filter(Boolean).join(" ");
+	const qualifier = eventKind ? ` ${eventKind} event` : " event";
 
-	let description: string;
-
-	// Construct description based on tone
+	let opening: string;
 	if (tone === "casual") {
-		description = `Join us for the ${title}, a ${category} happening on ${date} at ${location}. ${targetAudience} can enjoy ${highlightsStr}. It'll be a relaxed and fun event!`;
+		opening = `Join us for ${title} — a lively${qualifier} designed to bring people together for a memorable experience.`;
 	} else if (tone === "creative") {
-		description = `Experience the ${title}, a ${category} event at ${location} on ${date}. ${targetAudience} will discover ${highlightsStr} in a uniquely creative setting.`;
+		opening = `Step into ${title}, a distinctive${qualifier} where energy, ideas, and community come together.`;
 	} else {
-		// Default to professional
-		description = `The ${title} is a ${category} event scheduled for ${date} at ${location}. ${targetAudience} are invited to participate in ${highlightsStr}. This event promises a professional and engaging experience for all attendees.`;
+		opening = `Welcome to ${title}, an engaging${qualifier} crafted to deliver a seamless and memorable experience for every attendee.`;
 	}
 
-	// Ensure we never invent dates, venues, speakers, or activities beyond what's provided
-	// The description uses only the provided inputs
+	const scheduleParts: string[] = [];
+	if (input.date?.trim()) scheduleParts.push(`on ${input.date.trim()}`);
+	if (input.location?.trim()) scheduleParts.push(`at ${input.location.trim()}`);
+	if (scheduleParts.length > 0) {
+		opening += ` Happening ${scheduleParts.join(" ")}.`;
+	}
 
-	return description;
-};
+	const paragraphs: string[] = [opening];
 
-/**
- * Summarizes feedback for an event using the OpenRouter AI provider.
- * Only includes APPROVED reviews, verifies organizer ownership.
- */
+	if (highlights.length > 0) {
+		paragraphs.push(`Key highlights include: ${highlights.join(", ")}.`);
+	} else if (category) {
+		paragraphs.push(
+			`Expect a thoughtfully organized ${category.toLowerCase()} experience featuring clear schedules, smooth entry, and dedicated attendee support.`,
+		);
+	}
+
+	const audienceLine = input.targetAudience?.trim()
+		? `Ideal for ${input.targetAudience.trim()}.`
+		: "Open to everyone looking to be part of this experience.";
+	const closingLine =
+		input.format === "ONLINE"
+			? `${audienceLine} Reserve your spot now and receive your access details instantly upon confirmation.`
+			: `${audienceLine} Reserve your tickets early and get instant QR digital passes delivered right after checkout for fast gate check-in.`;
+
+	paragraphs.push(closingLine);
+
+	return paragraphs.join("\n\n");
+}
+
+async function generateEventDescription(
+	input: GenerateDescriptionInput,
+): Promise<string> {
+	const details: string[] = [`- Title: ${input.title}`];
+	if (input.category) details.push(`- Category: ${input.category}`);
+	if (input.format) details.push(`- Format: ${input.format}`);
+	if (input.date) details.push(`- Date: ${input.date}`);
+	if (input.location) details.push(`- Location: ${input.location}`);
+	if (input.targetAudience)
+		details.push(`- Target audience: ${input.targetAudience}`);
+	if (input.tone) details.push(`- Tone: ${input.tone}`);
+	if (input.highlights?.length) {
+		details.push(`- Highlights: ${input.highlights.join(", ")}`);
+	}
+
+	const prompt = [
+		"Write a compelling, clean, 2 to 3 paragraph event description for an event ticketing platform.",
+		"Use ONLY the provided details below. Do NOT invent specific dates, venues, ticket prices, or speaker names that were not provided.",
+		"Return plain text only (no markdown headings or quotes).",
+		"",
+		"Event details:",
+		...details,
+	].join("\n");
+
+	const aiText = await callOpenRouter(prompt);
+	return aiText ?? buildFallbackDescription(input);
+}
+
+function buildDeterministicSummary(
+	averageRating: number,
+	totalReviews: number,
+	positiveFeedback: string[],
+	negativeFeedback: string[],
+): string {
+	if (totalReviews === 0) {
+		return "No approved attendee reviews are available for this event yet. Once attendees submit reviews after the event, insights will appear here.";
+	}
+
+	const parts: string[] = [
+		`Based on ${totalReviews} approved ${
+			totalReviews === 1 ? "review" : "reviews"
+		}, the average rating is ${averageRating.toFixed(1)}/5.`,
+	];
+
+	if (positiveFeedback.length > 0 && negativeFeedback.length > 0) {
+		parts.push(
+			"Attendees shared strong positive feedback alongside a few areas that can be improved in future editions.",
+		);
+	} else if (positiveFeedback.length > 0) {
+		parts.push("Overall sentiment is strongly positive.");
+	} else if (negativeFeedback.length > 0) {
+		parts.push(
+			"Several attendees raised concerns that are worth reviewing before the next event.",
+		);
+	}
+
+	return parts.join(" ");
+}
+
+async function generateAiFeedbackSummary(input: {
+	averageRating: number;
+	totalReviews: number;
+	positiveCount: number;
+	negativeCount: number;
+	comments: string[];
+}): Promise<ParsedFeedbackSummary | null> {
+	if (input.totalReviews === 0 || input.comments.length === 0) {
+		return null;
+	}
+
+	const commentsText = input.comments.map((c) => `- "${c}"`).join("\n");
+	const prompt = `
+You are an event feedback summarizer. Based on the following approved review data, generate a concise, meaningful summary in pure JSON format.
+
+Review Data:
+- Average Rating: ${input.averageRating.toFixed(1)} / 5
+- Total Approved Reviews: ${input.totalReviews}
+- Positive Reviews (>=4 stars): ${input.positiveCount}
+- Negative Reviews (<=2 stars): ${input.negativeCount}
+- Sample Comments:
+${commentsText}
+
+Return ONLY a valid JSON object with these exact fields (no markdown fences, no extra text):
+{
+  "summary": "string",
+  "positiveFeedback": ["string"],
+  "negativeFeedback": ["string"],
+  "suggestions": ["string"]
+}`.trim();
+
+	const raw = await callOpenRouter(prompt);
+	if (!raw) return null;
+
+	try {
+		const parsed = JSON.parse(stripJsonCodeFences(raw)) as Record<
+			string,
+			unknown
+		>;
+		if (typeof parsed.summary !== "string" || !parsed.summary.trim()) {
+			return null;
+		}
+		return {
+			summary: parsed.summary.trim(),
+			positiveFeedback: cleanStringArray(parsed.positiveFeedback),
+			negativeFeedback: cleanStringArray(parsed.negativeFeedback),
+			suggestions: cleanStringArray(parsed.suggestions),
+		};
+	} catch {
+		return null;
+	}
+}
+
 const summarizeEventFeedback = async (
 	eventId: string,
 	authUserRole: Role,
 	authUserId: string,
 ) => {
-	// 1. Validate event exists
 	const event = await prisma.event.findUnique({
 		where: { id: eventId },
 		select: { id: true, organizerId: true, title: true },
@@ -64,331 +281,119 @@ const summarizeEventFeedback = async (
 		throw new AppError(httpStatus.NOT_FOUND, "Event not found");
 	}
 
-	// 2. Verify organizer ownership - only organizer or admin/super_admin can access
-	if (event.organizerId !== authUserId) {
-		if (authUserRole !== Role.ADMIN && authUserRole !== Role.SUPER_ADMIN) {
-			throw new AppError(
-				httpStatus.FORBIDDEN,
-				"You are not authorized to access this event's feedback",
-			);
-		}
-	}
-
-	// 3. Fetch only APPROVED reviews
-	const [approvedReviews, totalReviewsResult, averageResult] =
-		await Promise.all([
-			prisma.review.findMany({
-				where: {
-					eventId,
-					status: "APPROVED" as const,
-				},
-				select: {
-					rating: true,
-					comment: true,
-				},
-			}),
-			prisma.review.count({
-				where: {
-					eventId,
-					status: "APPROVED" as const,
-				},
-			}),
-			prisma.review.aggregate({
-				where: {
-					eventId,
-					status: "APPROVED" as const,
-				},
-				_avg: {
-					rating: true,
-				},
-			}),
-		]);
-
-	const totalReviews = totalReviewsResult as number;
-	const averageRating = averageResult._avg.rating ?? 0;
-
-	// 4. Build deterministic feedback arrays
-	const positiveFeedback: string[] = [];
-	const negativeFeedback: string[] = [];
-
-	// Categorize based on rating
-	const highRated = approvedReviews.filter((r) => r.rating >= 4);
-	const lowRated = approvedReviews.filter((r) => r.rating <= 2);
-
-	// Extract representative comments (limit to avoid AI token overflow)
-	const allComments = approvedReviews
-		.map((r) => r.comment ?? "")
-		.filter(Boolean) as string[];
-
-	// Take up to 5 comments to reference
-	const commentsToReference = allComments.slice(0, 5);
-
-	if (allComments.length > 0) {
-		// Categorize feedback based on rating
-		positiveFeedback.push(
-			...highRated
-				.map((r) => r.comment ?? "")
-				.filter((c): c is string => !!c && c.trim().length > 0)
-				.slice(0, 3),
-		);
-
-		negativeFeedback.push(
-			...lowRated
-				.map((r) => r.comment ?? "")
-				.filter((c): c is string => !!c && c.trim().length > 0)
-				.slice(0, 3),
+	const isAdmin =
+		authUserRole === Role.ADMIN || authUserRole === Role.SUPER_ADMIN;
+	if (!isAdmin && event.organizerId !== authUserId) {
+		throw new AppError(
+			httpStatus.FORBIDDEN,
+			"You are not authorized to access this event's feedback",
 		);
 	}
 
-	// 5. Generate AI summary or deterministic fallback
-	let aiSummary: string;
+	const approvedReviews = await prisma.review.findMany({
+		where: {
+			eventId,
+			status: "APPROVED",
+		},
+		select: {
+			rating: true,
+			comment: true,
+		},
+	});
 
-	try {
-		aiSummary = await generateAIFeedbackSummary({
-			averageRating,
-			totalReviews,
-			positiveCount: positiveFeedback.length,
-			negativeCount: negativeFeedback.length,
-			comments: commentsToReference,
-		});
-	} catch {
-		// If AI fails, use deterministic summary
-		aiSummary = generateDeterministicSummary(
-			averageRating,
-			totalReviews,
-			positiveFeedback,
-			negativeFeedback,
-			[],
-		);
-	}
+	const totalReviews = approvedReviews.length;
+	const averageRating =
+		totalReviews > 0
+			? Number(
+					(
+						approvedReviews.reduce((sum, r) => sum + r.rating, 0) / totalReviews
+					).toFixed(2),
+				)
+			: 0;
 
-	return {
+	const positiveCount = approvedReviews.filter((r) => r.rating >= 4).length;
+	const neutralCount = approvedReviews.filter((r) => r.rating === 3).length;
+	const negativeCount = approvedReviews.filter((r) => r.rating <= 2).length;
+
+	const toPct = (count: number) =>
+		totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0;
+
+	const sentimentLabel =
+		totalReviews === 0
+			? "No reviews yet"
+			: positiveCount >= negativeCount && positiveCount >= neutralCount
+				? "Positive"
+				: negativeCount > positiveCount
+					? "Needs attention"
+					: "Mixed";
+
+	const fallbackPositive = approvedReviews
+		.filter((r) => r.rating >= 4)
+		.map((r) => r.comment?.trim() ?? "")
+		.filter(Boolean)
+		.slice(0, 3);
+
+	const fallbackNegative = approvedReviews
+		.filter((r) => r.rating <= 2)
+		.map((r) => r.comment?.trim() ?? "")
+		.filter(Boolean)
+		.slice(0, 3);
+
+	const comments = approvedReviews
+		.map((r) => r.comment?.trim() ?? "")
+		.filter(Boolean)
+		.slice(0, 10);
+
+	const aiParsed = await generateAiFeedbackSummary({
 		averageRating,
 		totalReviews,
-		summary: aiSummary,
+		positiveCount,
+		negativeCount,
+		comments,
+	});
+
+	const summary =
+		aiParsed?.summary ??
+		buildDeterministicSummary(
+			averageRating,
+			totalReviews,
+			fallbackPositive,
+			fallbackNegative,
+		);
+	const positiveFeedback = aiParsed?.positiveFeedback ?? fallbackPositive;
+	const negativeFeedback = aiParsed?.negativeFeedback ?? fallbackNegative;
+	const suggestions = aiParsed?.suggestions ?? [];
+	const ratingSummary =
+		totalReviews > 0
+			? `${averageRating.toFixed(1)} / 5 from ${totalReviews} approved ${
+					totalReviews === 1 ? "review" : "reviews"
+				}`
+			: "No approved reviews yet";
+
+	return {
+		eventId,
+		averageRating,
+		totalReviews,
+		ratingSummary,
+		sentiment: {
+			positive: toPct(positiveCount),
+			neutral: toPct(neutralCount),
+			negative: toPct(negativeCount),
+			label: sentimentLabel,
+		},
+		summary,
+		highlights: positiveFeedback,
+		improvements: [...negativeFeedback, ...suggestions],
 		positiveFeedback,
 		negativeFeedback,
-		suggestions: [], // Will be populated by AI or deterministic logic
+		suggestions,
 	};
 };
 
-/**
- * Calls the OpenRouter AI provider to generate a feedback summary.
- */
-async function generateAIFeedbackSummary(reviewData: {
-	averageRating: number;
-	totalReviews: number;
-	positiveCount: number;
-	negativeCount: number;
-	comments: string[];
-}): Promise<string> {
-	// Check if API key is configured
-	const apiKey = process.env.OPENROUTER_API_KEY;
-	if (!apiKey) {
-		// Return deterministic summary when no API key
-		return generateDeterministicSummary(
-			reviewData.averageRating,
-			reviewData.totalReviews,
-			reviewData.positiveCount > 0
-				? ["Participants praised the event experience."]
-				: [],
-			reviewData.negativeCount > 0 ? ["Some attendees had concerns."] : [],
-			[],
-		);
-	}
-
-	const model = process.env.OPENROUTER_MODEL || "openrouter/free";
-
-	const commentsText = reviewData.comments.map((c) => `- "${c}"`).join("\n");
-
-	const prompt = `
-You are an event feedback summarizer. Based on the following review data, generate a concise, meaningful summary in JSON format.
-
-Review Data:
-- Average Rating: ${reviewData.averageRating}
-- Total Reviews: ${reviewData.totalReviews}
-- Positive Feedback Count: ${reviewData.positiveCount}
-- Negative Feedback Count: ${reviewData.negativeCount}
-- Sample Comments:
-${commentsText}
-
-Generate a summary that:
-1. Provides a brief overall assessment
-2. Lists 2-3 positive points
-3. Lists 2-3 areas for improvement
-4. Provides 2-3 suggestions for future events
-
-Return ONLY a valid JSON object with these fields:
-{
-  "summary": "string",
-  "positiveFeedback": ["string", ...],
-  "negativeFeedback": ["string", ...],
-  "suggestions": ["string", ...]
-}
-
-Do not include any other text, explanations, or formatting. The response must be pure JSON.
-`;
-
-	// Setup timeout using AbortController
-	const timeoutMs = parseInt(process.env.AI_TIMEOUT_MS || "30000", 10);
-	const controller = new AbortController();
-	const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-	try {
-		const response = await fetch(
-			`${process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1"}/chat/completions`,
-			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${apiKey}`,
-				},
-				body: JSON.stringify({
-					model,
-					messages: [{ role: "user", content: prompt }],
-				}),
-				signal: controller.signal,
-			},
-		);
-
-		// Clear timeout since we got a response
-		clearTimeout(timeoutId);
-
-		if (!response.ok) {
-			const status = response.status;
-
-			// Handle specific error codes
-			if (status === 429) {
-				throw new Error("Rate limit exceeded (429)");
-			}
-			if (status === 401 || status === 403) {
-				throw new Error("Invalid or forbidden API key");
-			}
-			if (status >= 500) {
-				throw new Error("Provider server error");
-			}
-			const errorText = await response.text();
-			throw new Error(`AI provider error: ${status} - ${errorText}`);
-		}
-
-		const data = await response.json();
-
-		if (!data.choices || data.choices.length === 0) {
-			throw new Error("Invalid AI response: no choices returned");
-		}
-
-		const content = data.choices[0].message?.content;
-		if (!content) {
-			throw new Error("Invalid AI response: no content in choices");
-		}
-
-		// Try to parse the JSON response
-		try {
-			const parsed = JSON.parse(content);
-			if (
-				typeof parsed.summary === "string" &&
-				Array.isArray(parsed.positiveFeedback) &&
-				Array.isArray(parsed.negativeFeedback) &&
-				Array.isArray(parsed.suggestions)
-			) {
-				return content; // Return the raw JSON string
-			}
-			throw new Error("Invalid AI response structure");
-		} catch (parseError) {
-			// If JSON parsing fails, fall through to deterministic
-			throw new Error("Invalid AI response: not valid JSON");
-		}
-	} catch (error) {
-		// Clear timeout on error
-		clearTimeout(timeoutId);
-		// Re-throw with appropriate message for caller to handle
-		throw error;
-	}
-}
-
-/**
- * Generates a deterministic summary fallback when AI is unavailable.
- */
-function generateDeterministicSummary(
-	averageRating: number,
-	totalReviews: number,
-	positiveFeedback: string[],
-	negativeFeedback: string[],
-	suggestions: string[],
-): string {
-	// Always include deterministic statistics
-	let summary = `Based on ${totalReviews} ${
-		totalReviews === 1 ? "review" : "reviews"
-	}, the average rating is ${averageRating.toFixed(1)}/5. `;
-
-	if (totalReviews > 0) {
-		const posCount = positiveFeedback.filter((f) => f && f.trim()).length;
-		const negCount = negativeFeedback.filter((f) => f && f.trim()).length;
-
-		if (posCount > 0 && negCount > 0) {
-			summary += `Attendees enjoyed `;
-			summary +=
-				positiveFeedback
-					.filter((f) => f && f.trim())
-					.slice(0, 2)
-					.join(", ") || "positive aspects";
-			summary += `. However, ${negCount} ${
-				negCount === 1 ? "concern" : "concerns"
-			} were raised regarding `;
-			summary +=
-				negativeFeedback
-					.filter((f) => f && f.trim())
-					.slice(0, 2)
-					.join(" and ") || "no significant issues";
-			summary += `. `;
-		} else if (posCount > 0) {
-			summary += `Attendees ${
-				positiveFeedback
-					.filter((f) => f && f.trim())
-					.slice(0, 2)
-					.join(" ") || "enjoyed"
-			} the event. `;
-		} else if (negCount > 0) {
-			summary += `Attendees ${
-				negativeFeedback
-					.filter((f) => f && f.trim())
-					.slice(0, 2)
-					.join(" ") || "had concerns about"
-			} the event. `;
-		}
-	}
-
-	// Add suggestions if available
-	if (suggestions.length > 0) {
-		summary +=
-			"Suggestions include: " + suggestions.slice(0, 3).join(", ") + ". ";
-	}
-
-	return summary.trim();
-}
-
-/**
- * Service class for AI operations
- */
 export const aiService = {
-	/**
-	 * Generate an event description
-	 */
 	generateDescription: catchAsync(async (req: Request, res: Response) => {
-		// Validate request body
-		const validationResult =
-			AiValidation.generateDescriptionZodSchema.safeParse(req.body);
-
-		if (!validationResult.success) {
-			const errorMessage =
-				validationResult.error.issues[0]?.message || "Invalid input";
-			throw new AppError(httpStatus.BAD_REQUEST, errorMessage);
-		}
-
-		const requestData = validationResult.data;
-
-		// Generate description using only provided information
-		const description = generateEventDescription(requestData);
+		const payload = req.body as GenerateDescriptionInput;
+		const description = await generateEventDescription(payload);
 
 		sendResponse(res, {
 			statusCode: httpStatus.OK,
@@ -398,27 +403,9 @@ export const aiService = {
 		});
 	}),
 
-	/**
-	 * Summarize feedback for an event
-	 */
 	summarizeFeedback: catchAsync(async (req: Request, res: Response) => {
-		// Validate eventId parameter
-		const validationResult = AiValidation.summarizeFeedbackZodSchema.safeParse({
-			eventId: req.params.eventId,
-		});
-
-		if (!validationResult.success) {
-			const errorMessage =
-				validationResult.error.issues[0]?.message || "Invalid event ID";
-			throw new AppError(httpStatus.BAD_REQUEST, errorMessage);
-		}
-
-		const eventId = validationResult.data.eventId;
-
-		// Get authenticated user from request (set by auth middleware)
-		const authUser = req.user as { role: Role; userId: string };
-
-		// Summarize feedback with organizer verification
+		const eventId = String(req.params.eventId);
+		const authUser = getAuthUser(req);
 		const result = await summarizeEventFeedback(
 			eventId,
 			authUser.role,

@@ -1,32 +1,31 @@
 import { Router } from "express";
-import { auth } from "../../middleware/checkAuth";
 import { Role } from "../../../generated/prisma/enums";
-import { validateRequest } from "../../middleware/validateRequest";
-import { catchAsync } from "../../utils/catchAsync";
-import { AiValidation } from "./ai.validation";
+import { auth } from "../../middleware/checkAuth";
+import {
+	validateParams,
+	validateRequest,
+} from "../../middleware/validateRequest";
 import { aiService } from "./ai.service";
+import { AiValidation } from "./ai.validation";
 
 const router = Router();
 
 // Feature 1: AI Event Description Generator
-// POST /ai/generate-description
-// Authorization: User must be authenticated with ORGANIZER role
+// POST /api/v1/ai/generate-description
 router.post(
 	"/generate-description",
-	auth(Role.ORGANIZER),
+	auth(Role.ORGANIZER, Role.ADMIN, Role.SUPER_ADMIN),
 	validateRequest(AiValidation.generateDescriptionZodSchema),
-	catchAsync(aiService.generateDescription as any),
+	aiService.generateDescription,
 );
 
 // Feature 2: AI Post-Event Feedback Summarizer
-// POST /ai/summarize-feedback/:eventId
-// Authorization: User must be authenticated with ORGANIZER role
-// Verifies that the requested event belongs to the authenticated organizer
+// POST /api/v1/ai/summarize-feedback/:eventId
 router.post(
 	"/summarize-feedback/:eventId",
-	auth(Role.ORGANIZER),
-	validateRequest(AiValidation.summarizeFeedbackZodSchema),
-	catchAsync(aiService.summarizeFeedback as any),
+	auth(Role.ORGANIZER, Role.ADMIN, Role.SUPER_ADMIN),
+	validateParams(AiValidation.summarizeFeedbackZodSchema),
+	aiService.summarizeFeedback,
 );
 
 export const aiRoutes = router;

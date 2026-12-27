@@ -9,35 +9,42 @@ const generateDescriptionZodSchema = z.object({
 	category: z
 		.string()
 		.trim()
-		.min(1, "Category is required")
-		.max(100, "Category must be at most 100 characters"),
+		.min(1, "Category cannot be empty")
+		.max(100, "Category must be at most 100 characters")
+		.optional(),
+	categoryId: z.string().trim().min(1).max(100).optional(),
+	format: z.enum(["IN_PERSON", "ONLINE", "HYBRID"]).optional(),
 	date: z
 		.string()
 		.trim()
 		.refine(
-			(value) => !isNaN(new Date(value).getTime()),
+			(value) => !Number.isNaN(new Date(value).getTime()),
 			"Date must be a valid date string",
 		)
-		.max(50, "Date must be at most 50 characters"),
+		.max(50, "Date must be at most 50 characters")
+		.optional(),
 	location: z
 		.string()
 		.trim()
-		.min(1, "Location is required")
-		.max(200, "Location must be at most 200 characters"),
+		.min(1, "Location cannot be empty")
+		.max(200, "Location must be at most 200 characters")
+		.optional(),
 	highlights: z
-		.array(z.string())
-		.nonempty("At least one highlight is required")
-		.max(10, "Maximum 10 highlights allowed"),
+		.array(z.string().trim().min(1))
+		.max(10, "Maximum 10 highlights allowed")
+		.optional(),
 	targetAudience: z
 		.string()
 		.trim()
-		.min(1, "Target audience is required")
-		.max(200, "Target audience must be at most 200 characters"),
+		.min(1, "Target audience cannot be empty")
+		.max(200, "Target audience must be at most 200 characters")
+		.optional(),
 	tone: z
 		.string()
 		.trim()
-		.min(1, "Tone is required")
-		.max(50, "Tone must be at most 50 characters"),
+		.min(1, "Tone cannot be empty")
+		.max(50, "Tone must be at most 50 characters")
+		.optional(),
 });
 
 const summarizeFeedbackZodSchema = z.object({
