@@ -1,5 +1,6 @@
 import httpStatus from "http-status";
 import { AppError } from "../../errors/AppError";
+import { getAuthUser } from "../../middleware/checkAuth";
 import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
 import { BookingService } from "./booking.service";
@@ -97,9 +98,36 @@ const cancelBooking = catchAsync(async (req, res) => {
 	});
 });
 
+const getOrganizerBookings = catchAsync(async (req, res) => {
+	const parsed = BookingValidation.organizerBookingQuerySchema.safeParse(
+		req.query,
+	);
+
+	if (!parsed.success) {
+		throw new AppError(
+			400,
+			parsed.error.issues[0]?.message || "Invalid query parameters",
+		);
+	}
+
+	const result = await BookingService.getOrganizerBookings(
+		getAuthUser(req),
+		parsed.data,
+	);
+
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Organizer bookings retrieved successfully",
+		data: result.items,
+		meta: result.meta,
+	});
+});
+
 export const BookingController = {
 	createBooking,
 	getMyBookings,
 	getBookingDetails,
+	getOrganizerBookings,
 	cancelBooking,
 };
