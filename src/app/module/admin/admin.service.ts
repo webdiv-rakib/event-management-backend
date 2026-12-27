@@ -51,7 +51,12 @@ const resolveOrganizer = async (id: string) => {
 
 	const organization = await prisma.organization.findFirst({
 		where: { id, deletedAt: null },
-		select: { id: true, ownerId: true, status: true, owner: { select: { id: true, role: true, status: true } } },
+		select: {
+			id: true,
+			ownerId: true,
+			status: true,
+			owner: { select: { id: true, role: true, status: true } },
+		},
 	});
 	if (!organization || organization.owner.role !== Role.ORGANIZER) {
 		throw new AppError(httpStatus.NOT_FOUND, "Organizer not found");
@@ -80,7 +85,8 @@ const listOrganizers = async (query: OrganizerListQuery) => {
 			? { status: status as UserStatus }
 			: undefined;
 	const organizationStatusWhere: Prisma.UserWhereInput | undefined =
-		status && Object.values(OrganizationStatus).includes(status as OrganizationStatus)
+		status &&
+		Object.values(OrganizationStatus).includes(status as OrganizationStatus)
 			? {
 					ownedOrganizations: {
 						some: {
@@ -136,7 +142,10 @@ const listOrganizers = async (query: OrganizerListQuery) => {
 const approveOrganizer = async (id: string, adminId: string) => {
 	const resolved = await resolveOrganizer(id);
 	if (resolved.user.status === UserStatus.BLOCKED) {
-		throw new AppError(httpStatus.CONFLICT, "Blocked organizers cannot be approved");
+		throw new AppError(
+			httpStatus.CONFLICT,
+			"Blocked organizers cannot be approved",
+		);
 	}
 	if (resolved.organization?.status === OrganizationStatus.ACTIVE) {
 		throw new AppError(httpStatus.CONFLICT, "Organizer is already approved");
@@ -221,7 +230,11 @@ const unblockOrganizer = async (id: string, adminId: string) => {
 			data: { status: UserStatus.ACTIVE },
 		});
 		await tx.organization.updateMany({
-			where: { ownerId: resolved.user.id, deletedAt: null, status: OrganizationStatus.SUSPENDED },
+			where: {
+				ownerId: resolved.user.id,
+				deletedAt: null,
+				status: OrganizationStatus.SUSPENDED,
+			},
 			data: { status: OrganizationStatus.ACTIVE },
 		});
 		await tx.auditLog.create({
@@ -371,8 +384,7 @@ const rejectEvent = async (
 const decimalCents = (amount: { toString(): string }) => {
 	const [whole, fraction = ""] = amount.toString().split(".");
 	const cents =
-		Number(whole || "0") * 100 +
-		Number(`${fraction}00`.slice(0, 2));
+		Number(whole || "0") * 100 + Number(`${fraction}00`.slice(0, 2));
 	return Number.isSafeInteger(cents) ? cents : 0;
 };
 
@@ -472,11 +484,7 @@ const getStats = async () => {
 		}));
 	const bdt = revenueByCurrency.get("BDT");
 	const totalRevenue = bdt
-		? Number(
-				(
-					Math.max(0, bdt.grossCents - bdt.refundedCents) / 100
-				).toFixed(2),
-			)
+		? Number((Math.max(0, bdt.grossCents - bdt.refundedCents) / 100).toFixed(2))
 		: 0;
 
 	return {

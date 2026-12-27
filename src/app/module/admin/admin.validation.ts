@@ -21,12 +21,7 @@ export const AdminValidation = {
 				])
 				.optional(),
 			sort: z
-				.enum([
-					"createdAt_desc",
-					"createdAt_asc",
-					"name_asc",
-					"name_desc",
-				])
+				.enum(["createdAt_desc", "createdAt_asc", "name_asc", "name_desc"])
 				.default("createdAt_desc"),
 		})
 		.strict(),

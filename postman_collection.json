@@ -1,113 +1,11 @@
 {
   "info": {
+    "_postman_id": "4d8e5b41-c1b0-4a92-b1d2-02d59e8c9411",
     "name": "Event Sphere - Event Management Backend",
-    "_postman_id": "b7d4f6f2-0d8f-4b9b-9f6d-0f1f2a3b4c5d",
-    "description": "Complete Postman collection for EventSphere Backend. Base URL: {{baseUrl}}/api/v1. Protected requests use the bearer accessToken variable or HTTP-only cookies.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:5000"
-    },
-    {
-      "key": "accessToken",
-      "value": ""
-    },
-    {
-      "key": "refreshToken",
-      "value": ""
-    },
-    {
-      "key": "userId",
-      "value": ""
-    },
-    {
-      "key": "eventId",
-      "value": ""
-    },
-    {
-      "key": "categoryId",
-      "value": ""
-    },
-    {
-      "key": "organizerId",
-      "value": ""
-    },
-    {
-      "key": "moderationEventId",
-      "value": ""
-    },
-    {
-      "key": "discoverySearch",
-      "value": "music"
-    },
-    {
-      "key": "discoveryCategory",
-      "value": "music"
-    },
-    {
-      "key": "discoveryFrom",
-      "value": "2026-12-25"
-    },
-    {
-      "key": "discoveryTo",
-      "value": "2027-01-15"
-    },
-    {
-      "key": "discoveryMinPrice",
-      "value": "0"
-    },
-    {
-      "key": "discoveryMaxPrice",
-      "value": "1000"
-    },
-    {
-      "key": "organizationId",
-      "value": ""
-    },
-    {
-      "key": "ticketTypeId",
-      "value": ""
-    },
-    {
-      "key": "bookingId",
-      "value": ""
-    },
-    {
-      "key": "promoCodeId",
-      "value": ""
-    },
-    {
-      "key": "paymentId",
-      "value": ""
-    },
-    {
-      "key": "refundId",
-      "value": ""
-    },
-    {
-      "key": "qrToken",
-      "value": ""
-    },
-    {
-      "key": "assignmentId",
-      "value": ""
-    },
-    {
-      "key": "ticketId",
-      "value": ""
-    }
-  ],
-  "auth": {
-    "type": "bearer",
-    "bearer": [
-      {
-        "key": "token",
-        "value": "{{accessToken}}",
-        "type": "string"
-      }
-    ]
+    "description": "Postman collection for EventSphere Backend (current codebase).\n\nBase URL: {{baseUrl}}/api/v1\n\nAuthentication:\n- Login and registration verification set HTTP-only accessToken and refreshToken cookies.\n- Protected routes accept the cookie or Authorization: Bearer {{accessToken}}.\n- Send credentials/cookies when testing from a browser client.\n\nRoles: SUPER_ADMIN, ADMIN, ORGANIZER, ATTENDEE, EVENT_STAFF.\nUser statuses: ACTIVE, BLOCKED, INACTIVE, SUSPENDED, DELETED.\n\nStandard success and error envelopes follow the current README contract.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "54993822",
+    "_collection_link": "https://go.postman.co/collection/54993822-4d8e5b41-c1b0-4a92-b1d2-02d59e8c9411?source=collection_link"
   },
   "item": [
     {
@@ -137,6 +35,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "GET",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/",
                   "host": [
@@ -150,6 +49,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"message\": \"Welcome to MyApp Backend API\"\n}"
             }
           ]
@@ -178,6 +79,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "GET",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/health",
                   "host": [
@@ -191,6 +93,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"message\": \"MyApp API is healthy\",\n  \"timestamp\": \"2026-04-04T00:00:00.000Z\"\n}"
             }
           ]
@@ -199,7 +103,6 @@
     },
     {
       "name": "Auth",
-      "description": "Auth endpoints mounted at /api/v1/auth",
       "item": [
         {
           "name": "Register (Send OTP)",
@@ -242,6 +145,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/register",
                   "host": [
@@ -258,6 +162,8 @@
               "status": "Created",
               "code": 201,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Verification OTP sent to your email\",\n  \"data\": null\n}"
             }
           ]
@@ -303,6 +209,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/resend-otp",
                   "host": [
@@ -319,6 +226,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"New verification OTP sent to your email\",\n  \"data\": null\n}"
             }
           ]
@@ -364,6 +273,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/verify-email",
                   "host": [
@@ -380,6 +290,8 @@
               "status": "Created",
               "code": 201,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Email verified and account registered successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phone\": \"+8801700000000\",\n      \"role\": \"ATTENDEE\",\n      \"status\": \"ACTIVE\",\n      \"emailVerified\": true,\n      \"imageUrl\": null,\n      \"imagePublicId\": null,\n      \"isDeleted\": false,\n      \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n      \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n    },\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\"\n  }\n}"
             }
           ]
@@ -448,6 +360,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/login",
                   "host": [
@@ -464,6 +377,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User logged in successfully\",\n  \"data\": {\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\",\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": null\n    }\n  }\n}"
             }
           ]
@@ -509,6 +424,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/google-login",
                   "host": [
@@ -525,6 +441,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User logged in successfully\",\n  \"data\": {\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\",\n    \"user\": {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"role\": \"ATTENDEE\",\n      \"imageUrl\": \"https://...\"\n    }\n  }\n}"
             }
           ]
@@ -570,6 +488,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/refresh-token",
                   "host": [
@@ -586,6 +505,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"New tokens generated successfully\",\n  \"data\": {\n    \"accessToken\": \"<jwt>\",\n    \"refreshToken\": \"<jwt>\"\n  }\n}"
             }
           ]
@@ -617,6 +538,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/logout",
                   "host": [
@@ -633,6 +555,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Logged out successfully\",\n  \"data\": null\n}"
             }
           ]
@@ -661,6 +585,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "GET",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/profile",
                   "host": [
@@ -677,6 +602,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User profile fetched successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"phone\": \"+8801700000000\",\n    \"googleId\": null,\n    \"authProvider\": \"CREDENTIAL\",\n    \"emailVerified\": true,\n    \"role\": \"ATTENDEE\",\n    \"status\": \"ACTIVE\",\n    \"needPasswordChange\": false,\n    \"imageUrl\": null,\n    \"imagePublicId\": null,\n    \"isDeleted\": false,\n    \"deletedAt\": null,\n    \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n    \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n  }\n}"
             }
           ]
@@ -740,6 +667,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "PATCH",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/profile",
                   "host": [
@@ -756,6 +684,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Profile updated successfully\",\n  \"data\": { \"id\": \"uuid\", \"name\": \"John Updated\", \"phone\": \"+8801800000000\" }\n}"
             }
           ]
@@ -798,6 +728,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "PATCH",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/change-password",
                   "host": [
@@ -814,6 +745,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Password changed successfully\",\n  \"data\": null\n}"
             }
           ]
@@ -859,6 +792,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/forgot-password",
                   "host": [
@@ -875,6 +809,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Reset OTP sent to your email\",\n  \"data\": null\n}"
             }
           ]
@@ -920,6 +856,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "POST",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/reset-password",
                   "host": [
@@ -936,6 +873,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Password reset successfully\",\n  \"data\": null\n}"
             }
           ]
@@ -951,8 +890,8 @@
                 {
                   "key": "profileImage",
                   "type": "file",
-                  "src": "",
-                  "description": "Image file (jpg/png/webp). Max 10MB."
+                  "description": "Image file (jpg/png/webp). Max 10MB.",
+                  "value": ""
                 }
               ]
             },
@@ -975,6 +914,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "PATCH",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/auth/profile-image",
                   "host": [
@@ -991,15 +931,17 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Profile image uploaded successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"imageUrl\": \"https://res.cloudinary.com/...\",\n    \"imagePublicId\": \"app/profiles/...\"\n  }\n}"
             }
           ]
         }
-      ]
+      ],
+      "description": "Auth endpoints mounted at /api/v1/auth"
     },
     {
       "name": "Users (Admin)",
-      "description": "User management endpoints mounted at /api/v1/users. All require auth.",
       "item": [
         {
           "name": "Get All Users",
@@ -1051,8 +993,9 @@
               "name": "Success",
               "originalRequest": {
                 "method": "GET",
+                "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/users?page=1&limit=10",
+                  "raw": "{{baseUrl}}/api/v1/users",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -1066,6 +1009,8 @@
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Users fetched successfully\",\n  \"data\": [\n    {\n      \"id\": \"uuid\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phone\": \"+8801700000000\",\n      \"role\": \"ATTENDEE\",\n      \"status\": \"ACTIVE\",\n      \"emailVerified\": true,\n      \"imageUrl\": null,\n      \"isDeleted\": false,\n      \"createdAt\": \"2026-04-04T00:00:00.000Z\",\n      \"updatedAt\": \"2026-04-04T00:00:00.000Z\"\n    }\n  ],\n  \"meta\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"total\": 1,\n    \"totalPages\": 1\n  }\n}"
             }
           ]
@@ -1101,6 +1046,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "GET",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/users/:id",
                   "host": [
@@ -1111,12 +1057,19 @@
                     "v1",
                     "users",
                     ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id"
+                    }
                   ]
                 }
               },
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User fetched successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"role\": \"ATTENDEE\",\n    \"status\": \"ACTIVE\"\n  }\n}"
             }
           ]
@@ -1167,6 +1120,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "PATCH",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/users/:id/status",
                   "host": [
@@ -1178,12 +1132,19 @@
                     "users",
                     ":id",
                     "status"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id"
+                    }
                   ]
                 }
               },
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User status updated successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"status\": \"BLOCKED\"\n  }\n}"
             }
           ]
@@ -1234,6 +1195,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "PATCH",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/users/:id/role",
                   "host": [
@@ -1245,12 +1207,19 @@
                     "users",
                     ":id",
                     "role"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id"
+                    }
                   ]
                 }
               },
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User role updated successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"role\": \"ADMIN\"\n  }\n}"
             }
           ]
@@ -1286,6 +1255,7 @@
               "name": "Success",
               "originalRequest": {
                 "method": "DELETE",
+                "header": [],
                 "url": {
                   "raw": "{{baseUrl}}/api/v1/users/:id",
                   "host": [
@@ -1296,17 +1266,25 @@
                     "v1",
                     "users",
                     ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id"
+                    }
                   ]
                 }
               },
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
               "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User deleted successfully\",\n  \"data\": {\n    \"id\": \"uuid\",\n    \"isDeleted\": true,\n    \"status\": \"DELETED\"\n  }\n}"
             }
           ]
         }
-      ]
+      ],
+      "description": "User management endpoints mounted at /api/v1/users. All require auth."
     },
     {
       "name": "Admin Moderation",
@@ -1620,7 +1598,6 @@
     },
     {
       "name": "Events",
-      "description": "Event Management API mounted at /api/v1/events",
       "item": [
         {
           "name": "Create Event",
@@ -1695,6 +1672,7 @@
           "name": "Delete Event",
           "request": {
             "method": "DELETE",
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
               "host": [
@@ -1715,6 +1693,7 @@
           "name": "Get My Events",
           "request": {
             "method": "GET",
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/v1/events/my?page=1&limit=10&status=DRAFT&sortBy=createdAt&sortOrder=desc",
               "host": [
@@ -1760,6 +1739,7 @@
               "type": "noauth"
             },
             "method": "GET",
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
               "host": [
@@ -1773,6 +1753,351 @@
               ]
             },
             "description": "Public: returns PUBLISHED and PUBLIC events with category, venue/online information, organizer summary, and active ticket tiers."
+          },
+          "response": []
+        }
+      ],
+      "description": "Event Management API mounted at /api/v1/events"
+    },
+    {
+      "name": "tickets",
+      "item": [
+        {
+          "name": "get-my-all-tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/my",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "my"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get-my-ticket-details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "checkIn",
+      "item": [
+        {
+          "name": "verify-ticket",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"qrToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo-ticket-token\",\r\n  \"eventId\": \"019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6d\",\r\n  \"checkedInById\": \"019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6e\",\r\n  \"assignmentId\": \"019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6f\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/checkin/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "checkin",
+                "verify"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "analytics(organizer)",
+      "item": [
+        {
+          "name": "event-overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/events/:eventId/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "events",
+                ":eventId",
+                "overview"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "event-sales",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/events/:eventId/sales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "events",
+                ":eventId",
+                "sales"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ticket-breakdown",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/events/:eventId/ticket-breakdown",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "events",
+                ":eventId",
+                "ticket-breakdown"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "event-attende",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/events/:eventId/attendees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "events",
+                ":eventId",
+                "attendees"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "review",
+      "item": [
+        {
+          "name": "post-review",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"rating\": 5,\r\n  \"comment\": \"The event was amazing!\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/:id/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                ":id",
+                "reviews"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get-event-wise-review",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/:id/reviews?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                ":id",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "ai",
+      "item": [
+        {
+          "name": "ai-description",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"title\": \"Tech Fest 2027\",\r\n  \"category\": \"Technology\",\r\n  \"date\": \"2027-05-20\",\r\n  \"location\": \"Dhaka, Bangladesh\",\r\n  \"highlights\": [\r\n    \"Programming Contest\",\r\n    \"Tech Exhibition\",\r\n    \"Networking\"\r\n  ],\r\n  \"targetAudience\": \"University students and developers\",\r\n  \"tone\": \"professional\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ai/generate-description",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ai",
+                "generate-description"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "event-summarize",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ai/summarize-feedback/01a29ef3-2aad-7666-a434-af1bb5bcf104",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ai",
+                "summarize-feedback",
+                "01a29ef3-2aad-7666-a434-af1bb5bcf104"
+              ]
+            }
           },
           "response": []
         }
@@ -3416,6 +3741,42 @@
           }
         }
       ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
     }
   ]
 }

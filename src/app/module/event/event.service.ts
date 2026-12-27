@@ -317,7 +317,11 @@ const assertOrganizerActive = async (authUser: IAuthUser) => {
 		where: { id: authUser.userId },
 		select: { status: true, deletedAt: true },
 	});
-	if (!organizer || organizer.deletedAt || organizer.status !== UserStatus.ACTIVE) {
+	if (
+		!organizer ||
+		organizer.deletedAt ||
+		organizer.status !== UserStatus.ACTIVE
+	) {
 		throw new AppError(
 			httpStatus.FORBIDDEN,
 			"Blocked or inactive organizers cannot manage events",

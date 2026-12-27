@@ -12,8 +12,8 @@ router.get("/events/:eventId/overview", analyticsController.getEventOverview);
 router.get("/events/:eventId/sales", analyticsController.getEventSales);
 
 router.get(
-  "/events/:eventId/ticket-breakdown",
-  analyticsController.getTicketBreakdown,
+	"/events/:eventId/ticket-breakdown",
+	analyticsController.getTicketBreakdown,
 );
 
 router.get("/events/:eventId/attendees", analyticsController.getEventAttendees);

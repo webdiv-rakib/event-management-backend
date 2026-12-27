@@ -11,6 +11,8 @@ import { TicketTypeRoutes } from "../module/ticket-type/ticket-type.route";
 import { ticketRoutes } from "../module/ticket/ticket.routes";
 import { UserRoutes } from "../module/user/user.route";
 import { RefundRoutes } from "../module/refund/refund.route";
+import { reviewsRoutes } from "../module/reviews/reviews.routes";
+import { aiRoutes } from "../module/ai/ai.routes";
 
 const router = Router();
 
@@ -28,12 +30,12 @@ const moduleRoutes = [
 		route: EventRoutes,
 	},
 	{
-		path: "/ticket-type",
+		path: "/ticket-types",
 		route: TicketTypeRoutes,
 	},
 	{
 		// Alias used by the QR tickets branch.
-		path: "/ticket-types",
+		path: "/ticket-type",
 		route: TicketTypeRoutes,
 	},
 	{
@@ -68,12 +70,18 @@ const moduleRoutes = [
 		path: "/analytics",
 		route: analyticsRoutes,
 	},
-	// Register new modules here:
-	// { path: "/examples", route: ExampleRoutes },
+	{
+		path: "/events",
+		route: reviewsRoutes,
+	},
+	{
+		path: "/ai",
+		route: aiRoutes,
+	},
 ];
 
 for (const route of moduleRoutes) {
-  router.use(route.path, route.route);
+	router.use(route.path, route.route);
 }
 
 export const AppRoutes = router;
