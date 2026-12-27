@@ -23,8 +23,24 @@ const RegisterZodSchema = z
 			.pipe(z.email("Please provide a valid email address")),
 		password: passwordSchema,
 		phone: z.string().trim().min(6).max(20).optional(),
+		role: z.enum(["ATTENDEE", "ORGANIZER"]).default("ATTENDEE"),
+		organizationName: z
+			.string()
+			.trim()
+			.min(2, "Organization name must be at least 2 characters long")
+			.max(180, "Organization name cannot exceed 180 characters")
+			.optional(),
 	})
-	.strict();
+	.strict()
+	.superRefine((data, ctx) => {
+		if (data.role === "ORGANIZER" && !data.organizationName) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["organizationName"],
+				message: "Organization name is required for organizer accounts",
+			});
+		}
+	});
 
 const VerifyEmailZodSchema = z
 	.object({

@@ -5,6 +5,9 @@ import httpStatus from "http-status";
 import type { JwtPayload, SignOptions } from "jsonwebtoken";
 import {
 	AuthProvider,
+	MembershipRole,
+	MembershipStatus,
+	OrganizationStatus,
 	Role,
 	UserStatus,
 } from "../../../generated/prisma/enums";
@@ -94,6 +97,8 @@ const registerUser = async (payload: IRegisterUserPayload) => {
 			email,
 			password: hashedPassword,
 			phone: payload.phone?.trim() || null,
+			role: payload.role === "ORGANIZER" ? Role.ORGANIZER : Role.ATTENDEE,
+			organizationName: payload.organizationName?.trim() || null,
 		}),
 		{
 			expiration: { type: "EX", value: OTP_TTL_SECONDS },
@@ -198,19 +203,52 @@ const verifyEmail = async (payload: IVerifyEmailPayload) => {
 		email: string;
 		password: string;
 		phone: string | null;
+		role?: Role;
+		organizationName?: string | null;
 	};
 
-	const createdUser = await prisma.user.create({
-		data: {
-			name: regData.name,
-			email: regData.email,
-			password: regData.password,
-			phone: regData.phone,
-			role: Role.ATTENDEE,
-			status: UserStatus.ACTIVE,
-			emailVerified: true,
-		},
-		omit: { password: true },
+	const targetRole =
+		regData.role === Role.ORGANIZER ? Role.ORGANIZER : Role.ATTENDEE;
+	const orgName = regData.organizationName?.trim() || `${regData.name}'s Events`;
+
+	const createdUser = await prisma.$transaction(async (tx) => {
+		const user = await tx.user.create({
+			data: {
+				name: regData.name,
+				email: regData.email,
+				password: regData.password,
+				phone: regData.phone,
+				role: targetRole,
+				status: UserStatus.ACTIVE,
+				emailVerified: true,
+			},
+			omit: { password: true },
+		});
+
+		if (targetRole === Role.ORGANIZER) {
+			const org = await tx.organization.create({
+				data: {
+					name: orgName,
+					slug: `${slugify(orgName) || "org"}-${crypto.randomBytes(3).toString("hex")}`,
+					ownerId: user.id,
+					contactEmail: user.email,
+					contactPhone: user.phone,
+					status: OrganizationStatus.PENDING,
+				},
+			});
+
+			await tx.organizationMember.create({
+				data: {
+					organizationId: org.id,
+					userId: user.id,
+					membershipRole: MembershipRole.OWNER,
+					status: MembershipStatus.ACTIVE,
+					joinedAt: new Date(),
+				},
+			});
+		}
+
+		return user;
 	});
 
 	await redisClient.del([otpKey, dataKey]);
