@@ -108,6 +108,62 @@ export const verifyToken = () =>
 		await auth()(req, _res, next);
 	});
 
+/**
+ * Optional authentication middleware: attaches req.user when a valid active
+ * access token is present, otherwise leaves req.user undefined so guests
+ * can still access the route.
+ */
+export const optionalAuth = async (
+	req: Request,
+	_res: Response,
+	next: NextFunction,
+) => {
+	try {
+		const token = req.cookies?.[config.jwt_access_cookie_name]
+			? req.cookies[config.jwt_access_cookie_name]
+			: req.headers.authorization?.startsWith("Bearer ")
+				? req.headers.authorization.split(" ")[1]
+				: req.headers.authorization;
+
+		if (!token) {
+			next();
+			return;
+		}
+
+		const verifiedToken = jwtUtils.verifyToken(token, config.jwt_access_secret);
+		if (!verifiedToken.success || !verifiedToken.data) {
+			next();
+			return;
+		}
+
+		const { userId } = verifiedToken.data as AccessTokenPayload;
+		if (!userId) {
+			next();
+			return;
+		}
+
+		const user = await prisma.user.findUnique({
+			where: { id: userId },
+		});
+
+		if (
+			user &&
+			!user.deletedAt &&
+			user.status === UserStatus.ACTIVE
+		) {
+			req.user = {
+				email: user.email,
+				name: user.name,
+				userId: user.id,
+				role: user.role,
+			};
+		}
+	} catch {
+		// Treat invalid/errored optional auth gracefully as guest
+	}
+	next();
+};
+
 export const verifyRole =
 	(...requiredRoles: Role[]) =>
 	(req: Request, _res: Response, next: NextFunction) => {

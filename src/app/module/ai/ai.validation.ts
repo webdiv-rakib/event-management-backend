@@ -55,7 +55,23 @@ const summarizeFeedbackZodSchema = z.object({
 		.uuid("Event ID must be a valid UUID"),
 });
 
+const chatHistoryItemZodSchema = z.object({
+	role: z.enum(["user", "assistant"]),
+	content: z.string().trim().min(1).max(1500),
+});
+
+const chatZodSchema = z.object({
+	message: z
+		.string()
+		.trim()
+		.min(1, "Message is required")
+		.max(600, "Message must be at most 600 characters"),
+	history: z.array(chatHistoryItemZodSchema).max(10).optional().default([]),
+	currentPath: z.string().trim().max(200).optional(),
+});
+
 export const AiValidation = {
 	generateDescriptionZodSchema,
 	summarizeFeedbackZodSchema,
+	chatZodSchema,
 };
