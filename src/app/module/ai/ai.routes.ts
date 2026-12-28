@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { Role } from "../../../generated/prisma/enums";
-import { auth } from "../../middleware/checkAuth";
+import { auth, optionalAuth } from "../../middleware/checkAuth";
 import {
 	validateParams,
 	validateRequest,
@@ -26,6 +26,15 @@ router.post(
 	auth(Role.ORGANIZER, Role.ADMIN, Role.SUPER_ADMIN),
 	validateParams(AiValidation.summarizeFeedbackZodSchema),
 	aiService.summarizeFeedback,
+);
+
+// Feature 3: Role-Aware Smart Chatbot (Guest, Attendee, Organizer, Admin)
+// POST /api/v1/ai/chat
+router.post(
+	"/chat",
+	optionalAuth,
+	validateRequest(AiValidation.chatZodSchema),
+	aiService.chat,
 );
 
 export const aiRoutes = router;
