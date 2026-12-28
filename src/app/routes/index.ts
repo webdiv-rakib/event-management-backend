@@ -3,7 +3,10 @@ import { AdminRoutes } from "../module/admin/admin.route";
 import { aiRoutes } from "../module/ai/ai.routes";
 import { analyticsRoutes } from "../module/analytics/analytics.routes";
 import { AuthRoutes } from "../module/auth/auth.route";
-import { BookingRoutes } from "../module/booking/booking.route";
+import {
+	BookingRoutes,
+	OrganizerBookingRoutes,
+} from "../module/booking/booking.route";
 import { CategoryRoutes } from "../module/category/category.route";
 import { checkinRoutes } from "../module/checkin/checkin.route";
 import { EventRoutes } from "../module/event/event.route";
@@ -46,6 +49,10 @@ const moduleRoutes = [
 	{
 		path: "/bookings",
 		route: BookingRoutes,
+	},
+	{
+		path: "/organizer",
+		route: OrganizerBookingRoutes,
 	},
 	{
 		path: "/promo-codes",

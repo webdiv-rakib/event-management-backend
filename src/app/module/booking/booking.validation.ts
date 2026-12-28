@@ -47,10 +47,17 @@ const bookingQuerySchema = z.object({
 	status: z.nativeEnum(BookingStatus).optional(),
 });
 
+const organizerBookingQuerySchema = z.object({
+	eventId: z.string().uuid("Invalid event ID").optional(),
+	page: z.coerce.number().int().min(1).default(1),
+	limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
 const bookingIdSchema = z.string().uuid("Invalid booking ID");
 
 export const BookingValidation = {
 	createBookingSchema,
 	bookingQuerySchema,
+	organizerBookingQuerySchema,
 	bookingIdSchema,
 };

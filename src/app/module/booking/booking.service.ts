@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
+import { Role } from "../../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { emitToEvent } from "../../lib/socket";
 import { AppError } from "../../errors/AppError";
+import type { IAuthUser } from "../auth/auth.interface";
 import type { IBookingQuery, ICreateBookingPayload } from "./booking.interface";
 
 const RESERVATION_MINUTES = 10;
@@ -780,12 +782,90 @@ const expirePendingBookings = async () => {
 	return expiredCount;
 };
 
+// ---------------- ORGANIZER BOOKINGS ----------------
+
+const getOrganizerBookings = async (
+	authUser: IAuthUser,
+	query: { eventId?: string; page: number; limit: number },
+) => {
+	const isAdmin =
+		authUser.role === Role.ADMIN || authUser.role === Role.SUPER_ADMIN;
+
+	const where: Prisma.BookingWhereInput = {
+		...(query.eventId ? { eventId: query.eventId } : {}),
+		...(!isAdmin ? { event: { organizerId: authUser.userId } } : {}),
+	};
+
+	const skip = (query.page - 1) * query.limit;
+
+	const [rows, total] = await Promise.all([
+		prisma.booking.findMany({
+			where,
+			orderBy: { createdAt: "desc" },
+			skip,
+			take: query.limit,
+			include: {
+				attendee: {
+					select: { name: true, email: true },
+				},
+				event: {
+					select: { id: true, title: true },
+				},
+				items: {
+					select: { ticketTypeName: true, quantity: true },
+				},
+				payments: {
+					take: 1,
+					orderBy: { createdAt: "desc" },
+					select: { status: true },
+				},
+			},
+		}),
+		prisma.booking.count({ where }),
+	]);
+
+	const items = rows.map((b) => {
+		const quantity = b.items.reduce((sum, item) => sum + item.quantity, 0);
+		const tierSummary =
+			b.items
+				.map((item) => `${item.quantity}x ${item.ticketTypeName}`)
+				.join(", ") || "Ticket";
+
+		return {
+			id: b.id,
+			bookingNumber: b.bookingNumber,
+			eventId: b.event.id,
+			eventTitle: b.event.title,
+			attendeeName: b.attendee.name,
+			attendeeEmail: b.attendee.email,
+			tierSummary,
+			quantity,
+			totalAmount: Number(b.totalAmount),
+			currency: b.currency.trim(),
+			status: b.status,
+			paymentStatus: b.payments[0]?.status,
+			createdAt: b.createdAt.toISOString(),
+		};
+	});
+
+	return {
+		items,
+		meta: {
+			page: query.page,
+			limit: query.limit,
+			total,
+			totalPages: Math.ceil(total / query.limit),
+		},
+	};
+};
+
 // ---------------- EXPORT ----------------
 
 export const BookingService = {
 	createBooking,
 	getMyBookings,
 	getBookingDetails,
+	getOrganizerBookings,
 	cancelBooking,
 	expirePendingBookings,
 };

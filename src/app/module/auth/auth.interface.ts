@@ -5,6 +5,8 @@ export interface IRegisterUserPayload {
 	email: string;
 	password: string;
 	phone?: string;
+	role?: "ATTENDEE" | "ORGANIZER";
+	organizationName?: string;
 }
 
 export interface IVerifyEmailPayload {
